@@ -103,3 +103,12 @@ shopProductId = "Product"
 shopWarnings = "Warnings and safety information"
 shopDeliveryTo = "We deliver to"
 shopPaymentMeans = "Payment methods"
+shopQtyLess = "Decrease quantity"
+shopQtyMore = "Increase quantity"
+shopUndo = "Undo"
+shopRemoved = "%s was removed from your cart."
+shopDevCredit = "Design & development: {{ .Name }}"
+
+[shopItems]
+one = "%d item"
+other = "%d items"

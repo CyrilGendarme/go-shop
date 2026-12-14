@@ -7,4 +7,4 @@
   data-shop-currency="{{ $c.shop.currency | upper }}"
   data-shop-locale="{{ site.Language.Locale | default site.Language.Lang }}"
   data-shop-lang="{{ site.Language.Lang }}"
-  data-shop-i18n="{{ dict "free" (i18n "shopFree") "noMethod" (i18n "shopNoMethod") "fields" (i18n "shopErrorFields") "generic" (i18n "shopErrorGeneric") "load" (i18n "shopLoadEmbed") "unavailable" (i18n "shopUnavailable") "soldOut" (i18n "shopSoldOut") "add" (i18n "shopAddToCart") | jsonify }}"></script>
+  data-shop-i18n="{{ dict "free" (i18n "shopFree") "noMethod" (i18n "shopNoMethod") "fields" (i18n "shopErrorFields") "generic" (i18n "shopErrorGeneric") "load" (i18n "shopLoadEmbed") "unavailable" (i18n "shopUnavailable") "soldOut" (i18n "shopSoldOut") "add" (i18n "shopAddToCart") "qty" (i18n "shopQuantity") "removed" (i18n "shopRemoved") "items" (dict "one" (i18n "shopItems" 1) "few" (i18n "shopItems" 2) "many" (i18n "shopItems" 5) "other" (i18n "shopItems" 20)) | jsonify }}"></script>

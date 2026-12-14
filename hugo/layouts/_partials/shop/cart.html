@@ -1,24 +1,53 @@
 {{- /* Cart page body (shop.js renders the lines from localStorage).
-       dict: continueURL (link of "continue shopping"). */ -}}
+       dict: continueURL (link of "continue shopping").
+       Lines on the left, a sticky summary with the checkout button on the right (stacked
+       on small screens). Delivery countries and payment methods stay on this page, as
+       EU law asks (Directive 2011/83/EU art. 8(3)). */ -}}
 <div class="shop-cart" data-shop-cart>
-  <div data-cart-lines></div>
-  <p class="shop-empty" data-cart-empty hidden>{{ i18n "shopEmptyCart" }} {{ with .continueURL }}<a href="{{ . }}">{{ i18n "shopContinue" }}</a>{{ end }}</p>
-  <template data-cart-line>
-    <div class="shop-line">
-      <img alt="" width="80" height="80" data-f="image">
-      <div class="shop-line__name"><a data-f="url"><strong data-f="name"></strong></a><br><small data-f="options"></small></div>
-      <label class="shop-line__qty"><span class="shop-sr">{{ i18n "shopQuantity" }}</span><input type="number" min="1" max="99" data-f="quantity" inputmode="numeric"></label>
-      <span class="shop-line__total" data-f="total"></span>
-      <button type="button" class="shop-link" data-f="remove">{{ i18n "shopRemove" }}</button>
-    </div>
-  </template>
-  <div class="shop-cart__foot" data-cart-foot hidden>
-    <p class="shop-total">{{ i18n "shopSubtotal" }}: <strong data-cart-subtotal></strong></p>
-    <p class="shop-note">{{ i18n "shopShippingAtNextStep" }}</p>
-    {{ partial "shop/order-info.html" . }}
-    <p class="shop-actions">
-      {{ with .continueURL }}<a class="shop-link" href="{{ . }}">{{ i18n "shopContinue" }}</a>{{ end }}
-      <a class="shop-button" href="{{ partial "shop/url.html" "delivery" }}">{{ i18n "shopToDelivery" }}</a>
-    </p>
+  <div class="shop-undo" data-cart-undo hidden role="status">
+    <span data-cart-undo-text></span>
+    <button type="button" class="shop-link" data-cart-undo-btn>{{ i18n "shopUndo" }}</button>
   </div>
+  <div class="shop-cart__empty" data-cart-empty hidden>
+    <svg class="shop-cart__empty-icon" viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+    <p class="shop-empty">{{ i18n "shopEmptyCart" }}</p>
+    {{ with .continueURL }}<p><a class="shop-button" href="{{ . }}">{{ i18n "shopContinue" }}</a></p>{{ end }}
+  </div>
+  <div class="shop-cart__layout" data-cart-foot hidden>
+    <div class="shop-cart__main">
+      <p class="shop-cart__count" data-cart-count aria-live="polite"></p>
+      <ul class="shop-cart__lines" data-cart-lines></ul>
+    </div>
+    <aside class="shop-cart__summary">
+      <dl class="shop-cart__totals">
+        <dt>{{ i18n "shopSubtotal" }}</dt>
+        <dd data-cart-subtotal aria-live="polite"></dd>
+      </dl>
+      {{ with partial "shop/vat-note.html" (dict "shipping" true) }}<p class="shop-note shop-cart__vat">{{ . }}</p>{{ end }}
+      <p class="shop-note">{{ i18n "shopShippingAtNextStep" }}</p>
+      <a class="shop-button shop-button--block" href="{{ partial "shop/url.html" "delivery" }}">{{ i18n "shopToDelivery" }}</a>
+      {{ with .continueURL }}<p class="shop-cart__continue"><a class="shop-link" href="{{ . }}">{{ i18n "shopContinue" }}</a></p>{{ end }}
+    </aside>
+    <div class="shop-cart__info">{{ partial "shop/order-info.html" . }}</div>
+  </div>
+  <template data-cart-line>
+    <li class="shop-line">
+      <a class="shop-line__media" data-f="url-media" tabindex="-1" aria-hidden="true"><img alt="" width="96" height="96" loading="lazy" data-f="image"></a>
+      <div class="shop-line__info">
+        <a class="shop-line__name" data-f="url"><span data-f="name"></span></a>
+        <span class="shop-line__options" data-f="options"></span>
+        <span class="shop-line__unit" data-f="unit"></span>
+      </div>
+      <div class="shop-qty" role="group" data-f="qty">
+        <button type="button" class="shop-qty__btn" data-f="minus" aria-label="{{ i18n "shopQtyLess" }}">−</button>
+        <input type="number" min="1" max="99" data-f="quantity" inputmode="numeric" aria-label="{{ i18n "shopQuantity" }}">
+        <button type="button" class="shop-qty__btn" data-f="plus" aria-label="{{ i18n "shopQtyMore" }}">+</button>
+      </div>
+      <span class="shop-line__total" data-f="total"></span>
+      <button type="button" class="shop-line__remove" data-f="remove">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <span>{{ i18n "shopRemove" }}</span>
+      </button>
+    </li>
+  </template>
 </div>

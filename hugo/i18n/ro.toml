@@ -102,3 +102,13 @@ shopProductId = "Produs"
 shopWarnings = "Avertismente și informații de siguranță"
 shopDeliveryTo = "Livrăm în"
 shopPaymentMeans = "Metode de plată"
+shopQtyLess = "Scade cantitatea"
+shopQtyMore = "Crește cantitatea"
+shopUndo = "Anulează"
+shopRemoved = "Ai scos „%s” din coș."
+shopDevCredit = "Design și dezvoltare: {{ .Name }}"
+
+[shopItems]
+one = "%d produs"
+few = "%d produse"
+other = "%d de produse"

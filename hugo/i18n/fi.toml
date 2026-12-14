@@ -102,3 +102,12 @@ shopProductId = "Tuote"
 shopWarnings = "Varoitukset ja turvallisuustiedot"
 shopDeliveryTo = "Toimitamme maihin"
 shopPaymentMeans = "Maksutavat"
+shopQtyLess = "Vähennä määrää"
+shopQtyMore = "Lisää määrää"
+shopUndo = "Kumoa"
+shopRemoved = "%s poistettiin ostoskorista."
+shopDevCredit = "Suunnittelu ja toteutus: {{ .Name }}"
+
+[shopItems]
+one = "%d tuote"
+other = "%d tuotetta"

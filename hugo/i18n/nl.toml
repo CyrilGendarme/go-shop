@@ -103,3 +103,12 @@ shopProductId = "Product"
 shopWarnings = "Waarschuwingen en veiligheidsinformatie"
 shopDeliveryTo = "Levering naar"
 shopPaymentMeans = "Betaalmethoden"
+shopQtyLess = "Aantal verlagen"
+shopQtyMore = "Aantal verhogen"
+shopUndo = "Ongedaan maken"
+shopRemoved = "%s is uit je winkelwagen gehaald."
+shopDevCredit = "Ontwerp & ontwikkeling: {{ .Name }}"
+
+[shopItems]
+one = "%d artikel"
+other = "%d artikelen"

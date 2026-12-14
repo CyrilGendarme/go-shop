@@ -241,25 +241,58 @@ const cartPage = $('[data-shop-cart]');
 if (cartPage) {
   const lines = $('[data-cart-lines]', cartPage);
   const tpl = $('[data-cart-line]', cartPage);
-  const render = () => {
+  const undo = $('[data-cart-undo]', cartPage);
+  const count = $('[data-cart-count]', cartPage);
+  const plural = (n) => {
+    const forms = T.items || {};
+    const rule = new Intl.PluralRules(LOCALE).select(n);
+    return (forms[rule] || forms.other || '%d').replace('%d', n);
+  };
+  let removed = null; let undoTimer = 0;
+  const setQty = (i, q) => {
+    const all = cart.items(); if (!all[i]) return;
+    all[i].quantity = Math.max(1, Math.min(99, q || 1)); cart.save(all); render(i);
+  };
+  const render = (focusIndex) => {
     const items = cart.items();
+    const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : '';
     lines.replaceChildren();
     items.forEach((it, i) => {
       const row = tpl.content.firstElementChild.cloneNode(true);
       const f = (k) => row.querySelector(`[data-f="${k}"]`);
-      if (f('image')) { if (it.image) f('image').src = it.image; else f('image').remove(); }
-      f('url').href = it.url; f('name').textContent = it.name; f('options').textContent = it.options || '';
+      if (it.image) f('image').src = it.image; else f('url-media').replaceChildren();
+      f('url').href = it.url; f('url-media').href = it.url;
+      f('name').textContent = it.name; f('options').textContent = it.options || '';
+      if (!it.options) f('options').remove();
+      f('unit').textContent = it.quantity > 1 ? `${it.quantity} × ${money(it.price)}` : '';
       f('quantity').value = it.quantity; f('total').textContent = money(it.price * it.quantity);
-      f('quantity').addEventListener('change', (e) => {
-        const all = cart.items(); all[i].quantity = Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1)); cart.save(all); render();
+      f('minus').disabled = it.quantity <= 1; f('plus').disabled = it.quantity >= 99;
+      f('qty').setAttribute('aria-label', `${T.qty || 'Quantity'}: ${it.name}`);
+      f('minus').addEventListener('click', () => setQty(i, it.quantity - 1));
+      f('plus').addEventListener('click', () => setQty(i, it.quantity + 1));
+      f('quantity').addEventListener('change', (e) => setQty(i, parseInt(e.target.value, 10)));
+      f('remove').addEventListener('click', () => {
+        const all = cart.items(); removed = { i, item: all.splice(i, 1)[0] }; cart.save(all); render();
+        if (undo) {
+          $('[data-cart-undo-text]', undo).textContent = (T.removed || '%s').replace('%s', removed.item.name);
+          undo.hidden = false; clearTimeout(undoTimer); undoTimer = setTimeout(() => { undo.hidden = true; removed = null; }, 8000);
+        }
       });
-      f('remove').addEventListener('click', () => { const all = cart.items(); all.splice(i, 1); cart.save(all); render(); });
       lines.append(row);
+      if (i === focusIndex && keep) { const el = f(keep); if (el) el.focus(); }
     });
     $('[data-cart-empty]', cartPage).hidden = items.length > 0;
     $('[data-cart-foot]', cartPage).hidden = items.length === 0;
+    if (count) count.textContent = plural(cart.count());
     $('[data-cart-subtotal]', cartPage).textContent = money(cart.total());
   };
+  if (undo) $('[data-cart-undo-btn]', undo).addEventListener('click', () => {
+    if (!removed) return;
+    const all = cart.items(); all.splice(Math.min(removed.i, all.length), 0, removed.item); cart.save(all);
+    removed = null; undo.hidden = true; clearTimeout(undoTimer); render();
+  });
+  // Another tab changed the cart.
+  window.addEventListener('storage', (e) => { if (e.key === KEY) render(); });
   render();
 }
 

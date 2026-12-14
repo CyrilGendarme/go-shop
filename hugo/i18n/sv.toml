@@ -102,3 +102,12 @@ shopProductId = "Produkt"
 shopWarnings = "Varningar och säkerhetsinformation"
 shopDeliveryTo = "Vi levererar till"
 shopPaymentMeans = "Betalsätt"
+shopQtyLess = "Minska antal"
+shopQtyMore = "Öka antal"
+shopUndo = "Ångra"
+shopRemoved = "%s togs bort från varukorgen."
+shopDevCredit = "Design och utveckling: {{ .Name }}"
+
+[shopItems]
+one = "%d vara"
+other = "%d varor"

@@ -102,3 +102,12 @@ shopProductId = "Produto"
 shopWarnings = "Advertências e informações de segurança"
 shopDeliveryTo = "Entregamos em"
 shopPaymentMeans = "Meios de pagamento"
+shopQtyLess = "Diminuir a quantidade"
+shopQtyMore = "Aumentar a quantidade"
+shopUndo = "Anular"
+shopRemoved = "Removeste «%s» do carrinho."
+shopDevCredit = "Design e desenvolvimento: {{ .Name }}"
+
+[shopItems]
+one = "%d artigo"
+other = "%d artigos"

@@ -102,3 +102,12 @@ shopProductId = "Προϊόν"
 shopWarnings = "Προειδοποιήσεις και πληροφορίες ασφαλείας"
 shopDeliveryTo = "Αποστέλλουμε σε"
 shopPaymentMeans = "Τρόποι πληρωμής"
+shopQtyLess = "Μείωση ποσότητας"
+shopQtyMore = "Αύξηση ποσότητας"
+shopUndo = "Αναίρεση"
+shopRemoved = "Το «%s» αφαιρέθηκε από το καλάθι."
+shopDevCredit = "Σχεδιασμός και ανάπτυξη: {{ .Name }}"
+
+[shopItems]
+one = "%d προϊόν"
+other = "%d προϊόντα"

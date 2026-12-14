@@ -1,0 +1,6 @@
+{{- /* Developer credit for the footer: "Design & development: <name>", translated, linked.
+       Set in shop.yaml: developer: {name: …, url: …}; developer: false hides it. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- with $c.developer }}{{ with .name -}}
+<a class="shop-credit" href="{{ $c.developer.url }}" target="_blank" rel="noopener">{{ i18n "shopDevCredit" (dict "Name" .) }}</a>
+{{- end }}{{ end -}}

@@ -7,6 +7,6 @@
   <dd>{{ with $c.shipping.countries }}{{ range $i, $cc := . }}{{ if $i }}, {{ end }}{{ index $names $cc | default $cc }}{{ end }}{{ else }}{{ partial "shop/t.html" (dict "v" ($c.shop.shipsTo | default "")) }}{{ end }}</dd>
   {{- with $c.shop.paymentMethods }}
   <dt>{{ i18n "shopPaymentMeans" }}</dt>
-  <dd>{{ delimit . ", " }}</dd>
+  <dd class="shop-order-info__pay">{{ range . }}<span class="shop-pay">{{ . }}</span>{{ end }}</dd>
   {{- end }}
 </dl>

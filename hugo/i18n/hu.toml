@@ -102,3 +102,12 @@ shopProductId = "Termék"
 shopWarnings = "Figyelmeztetések és biztonsági információk"
 shopDeliveryTo = "Szállítási országok"
 shopPaymentMeans = "Fizetési módok"
+shopQtyLess = "Mennyiség csökkentése"
+shopQtyMore = "Mennyiség növelése"
+shopUndo = "Visszavonás"
+shopRemoved = "%s kikerült a kosárból."
+shopDevCredit = "Tervezés és fejlesztés: {{ .Name }}"
+
+[shopItems]
+one = "%d termék"
+other = "%d termék"
