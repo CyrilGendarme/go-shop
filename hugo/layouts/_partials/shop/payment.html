@@ -12,7 +12,7 @@
     <form class="shop-form" data-confirm>
       {{- if $c.checkout.requireTerms }}
       <p><label class="shop-check"><input type="checkbox" name="accept_terms" required>
-        <span>{{ i18n "shopAcceptTerms" | safeHTML }} {{ with partial "shop/page.html" "terms" }}<a href="{{ .RelPermalink }}" target="_blank">{{ .Title }}</a>{{ end }}{{ with partial "shop/page.html" "returns" }}, <a href="{{ .RelPermalink }}" target="_blank">{{ .Title | lower }}</a>{{ end }}.</span></label></p>
+        <span>{{ i18n "shopAcceptTerms" | safeHTML }} {{ with partial "shop/page.html" "terms" }}<a href="{{ .RelPermalink }}" target="_blank">{{ .Title }}</a>{{ end }}{{ with partial "shop/page.html" "returns" }} {{ i18n "shopAnd" }} <a href="{{ .RelPermalink }}" target="_blank">{{ .Title }}</a>{{ end }}.</span></label></p>
       {{- end }}
       <p class="shop-error" data-error role="alert" hidden></p>
       <p class="shop-actions"><button class="shop-button" type="submit">{{ i18n "shopConfirmOrder" }}</button></p>
