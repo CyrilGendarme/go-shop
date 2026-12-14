@@ -1,0 +1,6 @@
+{{- /* Include once before </body>. */ -}}
+{{ $js := resources.Get "shop/shop.js" | js.Build (dict "minify" true) | fingerprint -}}
+<script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer
+  data-shop-storage="{{ site.Params.shop.storageKey }}"
+  data-shop-currency="{{ site.Params.shop.currency }}"
+  data-shop-locale="{{ site.Language.Locale }}"></script>

@@ -1,0 +1,3 @@
+{{- /* Find a shop page (cart, order…) by its translationKey in the current language. */ -}}
+{{- $key := index site.Params.shop . | default . -}}
+{{- return index (where site.RegularPages "TranslationKey" $key) 0 -}}

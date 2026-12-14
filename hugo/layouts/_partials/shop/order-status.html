@@ -1,0 +1,4 @@
+{{- /* Order confirmation body: payment status from go-payments; empties the cart after a paid return. */ -}}
+<div class="shop-order" data-shop-order>
+  {{ partial "payments-status.html" (dict "endpoint" site.Params.shop.paymentsEndpoint "checking" (i18n "shopChecking")) }}
+</div>

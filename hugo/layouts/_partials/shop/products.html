@@ -1,0 +1,6 @@
+{{- /* All product pages of the current language: any page with a `sku` and a `price`.
+       dict: category (matches Params.shopCategories), limit. */ -}}
+{{- $ps := where (where site.RegularPages "Params.sku" "!=" nil) "Params.price" "!=" nil -}}
+{{- with .category }}{{ $ps = where $ps "Params.shopCategories" "intersect" (slice .) }}{{ end -}}
+{{- with .limit }}{{ $ps = first . $ps }}{{ end -}}
+{{- return $ps -}}

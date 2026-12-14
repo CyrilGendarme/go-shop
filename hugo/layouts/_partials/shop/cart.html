@@ -1,0 +1,26 @@
+{{- /* Cart page body: lines from localStorage + go-payments checkout. */ -}}
+<div class="shop-cart" data-shop-cart>
+  <div data-cart-lines></div>
+  <p class="shop-cart__empty" data-cart-empty hidden>{{ i18n "shopEmptyCart" }} {{ with .continueURL }}<a href="{{ . }}">{{ i18n "shopContinue" }}</a>{{ end }}</p>
+  <template data-cart-line>
+    <div class="shop-cart__line">
+      <img alt="" width="80" height="80" data-f="image">
+      <div><a data-f="url"><strong data-f="name"></strong></a><br><small data-f="options"></small></div>
+      <input type="number" min="1" max="99" aria-label="{{ i18n "shopQuantity" }}" data-f="quantity">
+      <span data-f="total"></span>
+      <button type="button" class="link" data-f="remove">{{ i18n "shopRemove" }}</button>
+    </div>
+  </template>
+  <p class="shop-cart__subtotal" data-cart-subtotal-row hidden>{{ i18n "shopSubtotal" }}: <strong data-cart-subtotal></strong></p>
+  <div data-checkout hidden>
+    <h2 class="shop-cart__title">{{ i18n "shopCheckout" }}</h2>
+    {{ partial "payments-checkout.html" (dict
+        "endpoint" site.Params.shop.paymentsEndpoint
+        "returnURL" ((partial "shop/page.html" "orderKey").RelPermalink | default "/")
+        "items" (slice)
+        "buttonLabel" (i18n "shopPayNow")
+        "emailLabel" (i18n "shopEmailReceipt")
+        "orLabel" (i18n "shopOrPayByCard")
+        "totalLabel" (i18n "shopTotal")) }}
+  </div>
+</div>

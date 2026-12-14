@@ -1,0 +1,36 @@
+/* go-shop functional styles. Theme them with these variables or override the classes. */
+:root {
+  --shop-line: #b3b3b3;
+  --shop-soft: #ebe9eb;
+  --shop-input-bg: #fff;
+  --shop-thumb: 64px;
+  --shop-gallery-max: 600px;
+}
+[hidden] { display: none !important; }
+.shop-gallery { max-width: var(--shop-gallery-max); margin: 0 auto 40px; }
+.shop-gallery__track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.shop-gallery__track::-webkit-scrollbar { display: none; }
+.shop-gallery__slide { flex: 0 0 100%; margin: 0; scroll-snap-align: center; }
+.shop-gallery__slide img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.shop-gallery__thumbs { list-style: none; padding: 0; margin: 10px 0 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.shop-gallery__thumbs img { width: var(--shop-thumb); height: var(--shop-thumb); object-fit: cover; opacity: .6; }
+.shop-gallery__thumbs a[aria-current] img, .shop-gallery__thumbs a:hover img { opacity: 1; }
+.shop-buy { margin: 0 auto 20px; }
+.shop-buy__row { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; }
+.shop-buy select, .shop-buy input, .shop-cart input, .shop-contact input, .shop-contact textarea {
+  border: 1px solid var(--shop-line); background: var(--shop-input-bg); padding: 6px 10px; font: inherit; border-radius: 0; }
+.shop-buy input[type=number] { width: 4.5em; }
+.shop-buy__msg { font-size: .875em; }
+.shop-cart-count { display: inline-block; min-width: 1.4em; padding: 0 .3em; border: 1px solid var(--shop-line); line-height: 1.3; font-size: 12px; text-align: center; }
+.shop-cart__line { display: grid; grid-template-columns: 80px 1fr 5em 7em auto; gap: 16px; align-items: center; border-bottom: 1px solid var(--shop-soft); padding: 12px 0; }
+.shop-cart__line img { width: 80px; height: 80px; object-fit: cover; }
+.shop-cart__subtotal { text-align: right; font-size: 1.25em; margin-top: 20px; }
+.shop-cart__title { text-align: center; margin: 60px 0 30px; }
+.shop-contact { max-width: 760px; margin: 0 auto; }
+.shop-contact input, .shop-contact textarea { width: 100%; background: #eee; border: 0; padding: 16px; }
+.shop-contact__send { text-align: right; }
+.shop-hp { display: none; }
+.payments { max-width: 520px; margin: 0 auto; text-align: left; }
+.payments__input { width: 100%; margin-bottom: 14px; border: 1px solid var(--shop-line); padding: 6px 10px; }
+.payments__or { text-align: center; margin: 16px 0; }
+@media (max-width: 700px) { .shop-cart__line { grid-template-columns: 60px 1fr auto; } .shop-cart__line img { width: 60px; height: 60px; } }

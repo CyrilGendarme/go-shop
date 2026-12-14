@@ -1,0 +1,8 @@
+{{- /* JSON-LD Product (with Offer) for a product page, as a dict to add to a @graph or jsonify alone.
+       dict: page, description, org (an @id dict for the seller, optional). */ -}}
+{{- $p := .page -}}
+{{- $imgs := slice }}{{ range $p.Params.images }}{{ $imgs = $imgs | append (absURL .) }}{{ end -}}
+{{- $offer := dict "@type" "Offer" "url" $p.Permalink "priceCurrency" ($p.Params.currency | default site.Params.shop.currency) "price" (printf "%.2f" (float $p.Params.price)) "availability" (cond ($p.Params.disabled | default false) "https://schema.org/OutOfStock" "https://schema.org/InStock") "itemCondition" "https://schema.org/NewCondition" -}}
+{{- with .org }}{{ $offer = merge $offer (dict "seller" .) }}{{ end -}}
+{{- $prod := dict "@type" "Product" "@id" (print $p.Permalink "#product") "name" $p.Title "description" (.description | default $p.Description) "image" $imgs "sku" $p.Params.sku "brand" (dict "@type" "Brand" "name" site.Title) "offers" $offer -}}
+{{- return $prod -}}

@@ -1,0 +1,7 @@
+{{- /* Shop CSS (functional defaults, override with CSS variables) + product meta tags. */ -}}
+{{ $css := resources.Get "shop/shop.css" | minify | fingerprint -}}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+{{- if and .Params.sku .Params.price }}
+<meta property="product:price:amount" content="{{ printf "%.2f" (float .Params.price) }}">
+<meta property="product:price:currency" content="{{ .Params.currency | default site.Params.shop.currency }}">
+{{- end }}

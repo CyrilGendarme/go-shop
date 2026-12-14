@@ -1,0 +1,13 @@
+{{- /* catalog.json: the only prices the Go server trusts (go-shop/catalog). One per language. */ -}}
+{{- $items := dict -}}
+{{- range partial "shop/products.html" (dict) -}}
+  {{- $items = merge $items (dict .Params.sku (dict
+      "name" .Title
+      "price_cents" (int (math.Round (mul (float .Params.price) 100)))
+      "currency" (.Params.currency | default site.Params.shop.currency)
+      "url" .Permalink
+      "options" (.Params.options | default slice)
+      "shipping_cents" (int (math.Round (mul (float (.Params.shipping | default 0)) 100)))
+      "disabled" (.Params.disabled | default false))) -}}
+{{- end -}}
+{{- dict "language" site.Language.Lang "currency" site.Params.shop.currency "products" $items | jsonify (dict "indent" "  ") -}}

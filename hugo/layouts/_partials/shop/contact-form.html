@@ -1,0 +1,9 @@
+<form class="shop-contact" method="post" action="{{ site.Params.shop.contactEndpoint }}" data-shop-contact>
+  <p class="shop-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
+  <p><label for="c-name" class="sr">{{ i18n "shopName" }}</label><input id="c-name" type="text" name="name" placeholder="{{ i18n "shopName" }}" required autocomplete="name" maxlength="200"></p>
+  <p><label for="c-mail" class="sr">{{ i18n "shopMail" }}</label><input id="c-mail" type="email" name="email" placeholder="{{ i18n "shopMail" }}" required autocomplete="email"></p>
+  <p><label for="c-msg" class="sr">{{ i18n "shopMessage" }}</label><textarea id="c-msg" name="message" placeholder="{{ i18n "shopMessage" }}" rows="8" required maxlength="10000"></textarea></p>
+  <p class="shop-contact__send"><button class="button" type="submit">{{ i18n "shopSubmit" }}</button></p>
+  <p class="shop-contact__ok" data-ok hidden>{{ i18n "shopSent" }}</p>
+  <p class="shop-contact__err" data-err hidden>{{ i18n "shopSendError" }}{{ with .email }} <a href="mailto:{{ . }}">{{ . }}</a>{{ end }}</p>
+</form>

@@ -1,0 +1,20 @@
+{{- /* Options + quantity + add to cart. Context: product page. Several on one page are fine. */ -}}
+<form class="shop-buy" data-shop-add
+      data-sku="{{ .Params.sku }}" data-name="{{ .Title }}" data-price="{{ .Params.price }}"
+      data-image="{{ index (.Params.images | default (slice "")) 0 }}" data-url="{{ .RelPermalink }}">
+  {{- range .Params.options }}
+  <p class="shop-buy__row">
+    <label>{{ .name }}
+      <select name="{{ .name }}" required>
+        <option value="">{{ i18n "shopChooseOption" }}</option>
+        {{- range .values }}<option value="{{ . }}">{{ . }}</option>{{ end }}
+      </select>
+    </label>
+  </p>
+  {{- end }}
+  <p class="shop-buy__row">
+    <label>{{ i18n "shopQuantity" }} <input type="number" name="quantity" value="1" min="1" max="99" step="1" inputmode="numeric"></label>
+    <button class="button" type="submit"{{ if .Params.disabled }} disabled{{ end }}>{{ i18n "shopAddToCart" }}</button>
+  </p>
+  <p class="shop-buy__msg" data-added hidden>{{ i18n "shopAdded" }}{{ with partial "shop/page.html" "cartKey" }} – <a href="{{ .RelPermalink }}">{{ i18n "shopViewCart" }}</a>{{ end }}</p>
+</form>

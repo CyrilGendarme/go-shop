@@ -1,0 +1,29 @@
+# go-shop Hugo module. Import it from a site:
+#
+#   [module]
+#     replacements = "github.com/CyrilGendarme/go-shop/hugo -> ../../../ProjetsIT/go-shop/hugo, github.com/CyrilGendarme/go-payments/hugo -> ../../../ProjetsIT/go-payments/hugo"
+#     (paths are relative to the site's themes/ folder)
+#     [[module.imports]]
+#       path = "github.com/CyrilGendarme/go-shop/hugo"
+#
+# and add "Catalog" to [outputs] home.
+
+[module]
+  [[module.imports]]
+    path = "github.com/CyrilGendarme/go-payments/hugo"
+  [module.hugoVersion]
+    min = "0.146.0"
+
+[outputFormats.Catalog]
+  mediaType = "application/json"
+  baseName = "catalog"
+  isPlainText = true
+  notAlternative = true
+
+[params.shop]
+  currency = "EUR"
+  paymentsEndpoint = "/payments"
+  contactEndpoint = "/api/contact"
+  cartKey = "cart"      # translationKey of the cart page
+  orderKey = "order"    # translationKey of the order confirmation page
+  storageKey = "shop-cart-v1"
