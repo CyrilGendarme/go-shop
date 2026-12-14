@@ -94,3 +94,33 @@ func TestVariantsAndQuote(t *testing.T) {
 		t.Error("US accepted")
 	}
 }
+
+// hugo --minify writes 1000 as 1e3 in catalog.json.
+func TestLoadMinifiedNumbers(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "catalog.json"), []byte(`{"products":{"print":{"name":"Print","price_cents":1e3,"compare_at_cents":12e2,"currency":"EUR","variants":[{"options":{"Size":"A2"},"price_cents":2.5e3}]}},"shipping":{"methods":[{"id":"dhl","price_cents":1e3,"free_from_cents":1e4}]}}`), 0o644)
+	c, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := c.Product("print")
+	if p.PriceCents != 1000 || p.CompareAtCents != 1200 || *p.Variants[0].PriceCents != 2500 {
+		t.Fatalf("got %+v", p)
+	}
+	if m := c.File("").Shipping.Methods[0]; m.PriceCents != 1000 || m.FreeFromCents != 10000 {
+		t.Fatalf("got %+v", m)
+	}
+}
+
+// A site whose products are all drafts still starts; carts are refused.
+func TestLoadNoProducts(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "catalog.json"), []byte(`{"products":{}}`), 0o644)
+	c, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := price(c, Rules{}, payments.CartItem{SKU: "x", Quantity: 1}); err == nil {
+		t.Fatal("empty catalog priced a cart")
+	}
+}

@@ -8,13 +8,15 @@
 package catalog
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -151,19 +153,56 @@ func (c *Catalog) Reload() error {
 			return err
 		}
 		var f File
-		if err := json.Unmarshal(b, &f); err != nil {
+		if err := unmarshal(b, &f); err != nil {
 			return fmt.Errorf("catalog %s: %w", lang, err)
 		}
 		files[lang] = f
 		n += len(f.Products)
 	}
-	if n == 0 {
-		return errors.New("catalog: no products")
-	}
+	// No products (all drafts, or a site that sells nothing yet) is not an error:
+	// the site is served and the pricer rejects every cart until products exist.
 	c.mu.Lock()
 	c.files = files
 	c.mu.Unlock()
 	return nil
+}
+
+// unmarshal decodes catalog.json. Minifiers may write integers in exponent form
+// (hugo --minify turns 1000 into 1e3), which encoding/json refuses for int64
+// fields, so whole numbers are rewritten as plain integers first.
+func unmarshal(b []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	var raw any
+	if err := d.Decode(&raw); err != nil {
+		return err
+	}
+	b, err := json.Marshal(plainInts(raw))
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, v)
+}
+
+func plainInts(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, e := range x {
+			x[k] = plainInts(e)
+		}
+	case []any:
+		for i, e := range x {
+			x[i] = plainInts(e)
+		}
+	case json.Number:
+		if _, err := x.Int64(); err == nil {
+			return x
+		}
+		if f, err := x.Float64(); err == nil && f == math.Trunc(f) && math.Abs(f) < 1<<53 {
+			return json.Number(strconv.FormatInt(int64(f), 10))
+		}
+	}
+	return v
 }
 
 // Languages returns the loaded languages, default first.

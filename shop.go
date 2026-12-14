@@ -114,6 +114,9 @@ func New(cfg Config) (*Shop, error) {
 	if err != nil {
 		return nil, err
 	}
+	if cat.Len() == 0 {
+		logger.Printf("shop: no products in the catalog (all drafts?): the site is served, checkout refuses every cart")
+	}
 	info := cat.Info()
 	if cfg.Name == "" {
 		cfg.Name = info.Name
