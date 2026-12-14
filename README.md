@@ -18,7 +18,7 @@ cd go-shop/exampleSite && hugo && go run ../cmd/shop-server -dir public -langs f
 
 | Part | Import path | What it gives a site |
 |---|---|---|
-| Hugo module | `github.com/CyrilGendarme/go-shop/hugo` | Generated pages, templates, partials, `shop.js`, `shop.css`, strings in EN, FR, NL and DE, and `catalog.json`. |
+| Hugo module | `github.com/CyrilGendarme/go-shop/hugo` | Generated pages, templates, partials, `shop.js`, `shop.css`, strings in 16 languages (en fr nl de es it pt pl cs sv da no/nb fi ro hu el; legal texts in FR and EN only), and `catalog.json`. |
 | Go package | `github.com/CyrilGendarme/go-shop` | One `http.Handler`: the static site, delivery and checkout API, orders, emails, `/payments` and `/api/contact`. |
 | go-payments | submodule `go-payments/` | The Stripe and PayPal checkout. |
 
@@ -35,7 +35,7 @@ The browser never sends a price. The server re-prices every cart from `catalog.j
 | **Delivery page** | Contact details, address, country (from `shipping.countries`) and delivery method. Each method can have its own countries, price, free-from amount, per-item cost, and can skip the address (pickup). Prices are live from `/api/shop/quote`. |
 | **Payment page** | A recap and the terms checkbox, then the order is created (`/api/shop/checkout`) and the go-payments buttons appear: cards, Apple Pay, Google Pay, Bancontact through Stripe, and PayPal. |
 | **Thank-you page** | Payment status, order number, lines and address. It empties the cart. |
-| **Orders** | Stored as `orders/<ref>.json` (FileStore), moving through the statuses draft → pending → paid, or failed / canceled / refunded / shipped. When an order is paid, one email goes to the customer (EN, FR, NL or DE) and one to the shop. There is an admin API protected by `SHOP_ADMIN_TOKEN`. Implement `orders.Store` to use a database instead. |
+| **Orders** | Stored as `orders/<ref>.json` (FileStore), moving through the statuses draft → pending → paid, or failed / canceled / refunded / shipped. When an order is paid, one email goes to the customer (in the same 16 languages) and one to the shop. There is an admin API protected by `SHOP_ADMIN_TOKEN`. Implement `orders.Store` to use a database instead. |
 | **Legal pages** | Legal notice, terms of sale, privacy, cookies, returns (with the EU model withdrawal form) and shipping, in FR and EN, filled from `shop.yaml`. A missing value shows as a yellow `[to fill: company.vat]` and triggers a Hugo build warning. Have the texts checked by a lawyer for your activity. |
 | **Footer and SEO** | `shop/footer-links.html` (legal links and cookie settings), `shop/social.html`, and `shop/schema-org.html` (Organization / OnlineStore JSON-LD). Checkout pages are `noindex` and left out of the sitemap. |
 | **Contact form** | `shop/contact-form.html` posts to `/api/contact`, with a honeypot, a rate limit and SMTP. |
