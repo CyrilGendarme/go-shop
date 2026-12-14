@@ -15,6 +15,7 @@
   <div class="shop-cart__foot" data-cart-foot hidden>
     <p class="shop-total">{{ i18n "shopSubtotal" }}: <strong data-cart-subtotal></strong></p>
     <p class="shop-note">{{ i18n "shopShippingAtNextStep" }}</p>
+    {{ partial "shop/order-info.html" . }}
     <p class="shop-actions">
       {{ with .continueURL }}<a class="shop-link" href="{{ . }}">{{ i18n "shopContinue" }}</a>{{ end }}
       <a class="shop-button" href="{{ partial "shop/url.html" "delivery" }}">{{ i18n "shopToDelivery" }}</a>

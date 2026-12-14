@@ -6,7 +6,9 @@
   "shop" (dict
       "currency" "EUR" "referencePrefix" "" "storageKey" "shop-cart-v1"
       "returnDays" 14 "refundDays" 14 "returnShippingPaidBy" "customer"
-      "paymentMethods" (slice "Visa / Mastercard" "Apple Pay" "Google Pay" "PayPal"))
+      "paymentMethods" (slice "Visa / Mastercard" "Apple Pay" "Google Pay" "PayPal")
+      "vatIncluded" true "vatNote" "")
+  "productSafety" (dict "manufacturer" "" "manufacturerAddress" "" "manufacturerEmail" "" "responsiblePerson" "" "warnings" "")
   "checkout" (dict "requireTerms" true "requirePhone" false "notes" true)
   "endpoints" (dict "api" "/api/shop" "payments" "/payments" "contact" "/api/contact")
   "pages" (dict
@@ -20,6 +22,7 @@
       "privacy"  (dict "en" "privacy-policy" "fr" "politique-de-confidentialite" "nl" "privacybeleid" "de" "datenschutz")
       "cookies"  (dict "en" "cookie-policy" "fr" "politique-cookies" "nl" "cookiebeleid" "de" "cookie-richtlinie")
       "returns"  (dict "en" "returns-and-refunds" "fr" "retours-et-remboursements" "nl" "retouren-en-terugbetalingen" "de" "widerruf-und-rueckgabe")
+      "withdraw" (dict "en" "withdraw" "fr" "retractation" "nl" "herroeping" "de" "widerruf" "es" "desistimiento" "it" "recesso" "pt" "livre-resolucao" "pl" "odstapienie-od-umowy" "cs" "odstoupeni-od-smlouvy" "sv" "angra-kop" "da" "fortrydelse" "no" "angrerett" "nb" "angrerett" "fi" "peruutus" "ro" "retragere" "hu" "elallas" "el" "yparanachorisi")
       "shipping" (dict "en" "shipping" "fr" "livraison" "nl" "verzending" "de" "versand"))
   "titles" (dict
       "shop"     (dict "en" "Shop" "fr" "Boutique" "nl" "Winkel" "de" "Shop")
@@ -32,6 +35,7 @@
       "privacy"  (dict "en" "Privacy policy" "fr" "Politique de confidentialité" "nl" "Privacybeleid" "de" "Datenschutzerklärung" "es" "Política de privacidad" "it" "Informativa sulla privacy" "pt" "Política de privacidade" "pl" "Polityka prywatności" "cs" "Zásady ochrany osobních údajů" "sv" "Integritetspolicy" "da" "Privatlivspolitik" "no" "Personvernerklæring" "fi" "Tietosuojaseloste" "ro" "Politica de confidențialitate" "hu" "Adatvédelmi tájékoztató" "el" "Πολιτική απορρήτου" "nb" "Personvernerklæring")
       "cookies"  (dict "en" "Cookie policy" "fr" "Politique en matière de cookies" "nl" "Cookiebeleid" "de" "Cookie-Richtlinie" "es" "Política de cookies" "it" "Cookie policy" "pt" "Política de cookies" "pl" "Polityka cookies" "cs" "Zásady používání cookies" "sv" "Cookiepolicy" "da" "Cookiepolitik" "no" "Retningslinjer for informasjonskapsler" "fi" "Evästekäytäntö" "ro" "Politica privind cookie-urile" "hu" "Sütikezelési tájékoztató" "el" "Πολιτική cookies" "nb" "Retningslinjer for informasjonskapsler")
       "returns"  (dict "en" "Returns and refunds" "fr" "Retours et remboursements" "nl" "Retouren en terugbetalingen" "de" "Widerruf und Rückgabe" "es" "Devoluciones y reembolsos" "it" "Resi e rimborsi" "pt" "Devoluções e reembolsos" "pl" "Zwroty i reklamacje" "cs" "Vrácení zboží a peněz" "sv" "Returer och återbetalning" "da" "Returnering og refusion" "no" "Retur og refusjon" "fi" "Palautukset ja hyvitykset" "ro" "Retururi și rambursări" "hu" "Visszaküldés és visszatérítés" "el" "Επιστροφές και αποζημιώσεις" "nb" "Retur og refusjon")
+      "withdraw" (dict "en" "Withdraw from the contract" "fr" "Se rétracter" "nl" "Overeenkomst herroepen" "de" "Vertrag widerrufen" "es" "Desistir del contrato" "it" "Recedere dal contratto" "pt" "Livre resolução do contrato" "pl" "Odstąpienie od umowy" "cs" "Odstoupení od smlouvy" "sv" "Ångra köpet" "da" "Fortryd købet" "no" "Angre kjøpet" "nb" "Angre kjøpet" "fi" "Peruuta sopimus" "ro" "Retragere din contract" "hu" "Elállás a szerződéstől" "el" "Υπαναχώρηση από τη σύμβαση")
       "shipping" (dict "en" "Shipping and delivery" "fr" "Livraison et expédition" "nl" "Verzending en levering" "de" "Versand und Lieferung" "es" "Envío y entrega" "it" "Spedizione e consegna" "pt" "Envio e entrega" "pl" "Wysyłka i dostawa" "cs" "Doprava a doručení" "sv" "Frakt och leverans" "da" "Forsendelse og levering" "no" "Frakt og levering" "fi" "Toimitus ja kuljetus" "ro" "Expediere și livrare" "hu" "Szállítás és kézbesítés" "el" "Αποστολή και παράδοση" "nb" "Frakt og levering"))
   "catalog" (dict
       "categories" slice "collections" slice "tags" slice
@@ -43,6 +47,11 @@
 -}}
 {{- $c := merge $defaults (hugo.Data.shop | default dict) -}}
 {{- $shop := $c.shop -}}
+{{- /* The EU withdrawal period is at least 14 days. */ -}}
+{{- if lt (int ($shop.returnDays | default 14)) 14 -}}
+  {{- warnf "go-shop: shop.returnDays is %v; the EU withdrawal period is at least 14 days, using 14" $shop.returnDays -}}
+  {{- $shop = merge $shop (dict "returnDays" 14) -}}{{ $c = merge $c (dict "shop" $shop) -}}
+{{- end -}}
 {{- /* Simple shipping (shop.shippingCents / freeShippingFromCents) when no methods are listed. */ -}}
 {{- $ship := $c.shipping | default dict -}}
 {{- if not $ship.methods -}}

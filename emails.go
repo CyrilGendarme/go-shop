@@ -80,7 +80,7 @@ func (s *Shop) sendOrderMails(o *orders.Order) {
 		shopTo = info.Email
 	}
 	body := fmt.Sprintf(t.Hello, o.Shipping.FirstName) + "\n\n" + t.Intro + "\n\n" + orderSummary(t, o) +
-		"\n" + t.Questions + "\n\n" + t.Thanks + "\n" + name + "\n" + info.URL + "\n"
+		"\n" + s.legalFooter(o.Lang) + "\n" + t.Questions + "\n\n" + t.Thanks + "\n" + name + "\n" + info.URL + "\n"
 	if err := s.mailer.Send(shopmail.Message{To: []string{o.Email}, ReplyTo: shopTo, Subject: fmt.Sprintf(t.Subject, o.Reference) + " — " + name, Body: body}); err != nil {
 		s.log.Printf("shop: confirmation mail %s: %v", o.Reference, err)
 	}
@@ -93,4 +93,24 @@ func (s *Shop) sendOrderMails(o *orders.Order) {
 	if err := s.mailer.Send(shopmail.Message{To: []string{shopTo}, ReplyTo: o.Email, Subject: "[" + name + "] Order " + o.Reference + " — " + money(o.TotalCents, o.Currency), Body: admin}); err != nil {
 		s.log.Printf("shop: order notification %s: %v", o.Reference, err)
 	}
+}
+
+// legalFooter: right of withdrawal, links to the withdrawal form, returns and terms
+// pages, and the seller's identity (information confirmed on a durable medium).
+func (s *Shop) legalFooter(lang string) string {
+	t := legalTextFor(lang)
+	f := s.Catalog.File(lang)
+	days := f.Shop.WithdrawalDays
+	if days < 14 {
+		days = 14
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, t.Withdraw+"\n", days)
+	for _, p := range [][2]string{{t.WithdrawHere, "withdraw"}, {t.Returns, "returns"}, {t.Terms, "terms"}} {
+		if u := f.Pages[p[1]]; u != "" {
+			fmt.Fprintf(&b, "%s: %s\n", p[0], u)
+		}
+	}
+	b.WriteString("\n" + s.sellerBlock(lang))
+	return b.String()
 }

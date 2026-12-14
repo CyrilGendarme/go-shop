@@ -3,5 +3,7 @@
 {{- $keys := $d.keys | default (slice "notice" "terms" "returns" "shipping" "privacy" "cookies") -}}
 <ul class="{{ $d.class | default "shop-footer-links" }}">
   {{- range $keys }}{{ with partial "shop/page.html" . }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>{{ end }}{{ end }}
+  {{- /* EU withdrawal function: must stay visible and reachable during the withdrawal period. */}}
+  {{- with partial "shop/page.html" "withdraw" }}<li><a href="{{ .RelPermalink }}">{{ i18n "shopWithdrawLink" }}</a></li>{{ end }}
   <li>{{ partial "shop/cookie-settings.html" . }}</li>
 </ul>

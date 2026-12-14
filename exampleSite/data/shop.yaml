@@ -18,6 +18,17 @@ company:                     # seller and publisher (legal notice, terms, privac
   email: "hello@example.com"  # public address: contact form, order notifications, reply-to
   phone: ""
 
+# EU General Product Safety Regulation (2023/988): shown on every product page
+# ("Product safety"). A product can override any key in its front matter, under "safety".
+# If the manufacturer is outside the EU, responsiblePerson (name, address, email of the
+# EU economic operator) is required.
+productSafety:
+  manufacturer: "Atelier Exemple SRL"
+  manufacturerAddress: "Rue de l'Exemple 1, 1000 Bruxelles, Belgique"
+  manufacturerEmail: "hello@example.com"
+  responsiblePerson: ""
+  warnings: ""                # e.g. {fr: "Ne convient pas aux enfants de moins de 3 ans.", en: "…"}
+
 hosting:
   name: "Example Hosting"
   address: "1 Server Street, 1000 Brussels"
@@ -31,6 +42,8 @@ shop:
   currency: "EUR"
   referencePrefix: "AE"      # order numbers AE-20261214-8F3A2C
   storageKey: "ae-cart-v1"   # browser storage key (one per site)
+  vatIncluded: true          # prices include VAT ("VAT included" under prices and totals)
+  vatNote: ""                # replaces it, e.g. {fr: "TVA non applicable, régime de la franchise", en: "VAT exempt (small business scheme)"}
   shipsTo: {fr: "en Belgique, en France, aux Pays-Bas et au Luxembourg", en: "Belgium, France, the Netherlands and Luxembourg"}
   processingDays: {fr: "1 à 3 jours ouvrés", en: "1 to 3 working days"}
   deliveryDays: {fr: "2 à 5 jours ouvrés après expédition", en: "2 to 5 working days after dispatch"}

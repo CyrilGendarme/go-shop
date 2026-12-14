@@ -38,15 +38,20 @@
       "requires_address" (cond (isset . "requiresAddress") .requiresAddress true)) -}}
 {{- end -}}
 {{- $pages := dict -}}
-{{- range $k := slice "shop" "cart" "delivery" "payment" "thanks" "terms" -}}
+{{- range $k := slice "shop" "cart" "delivery" "payment" "thanks" "terms" "returns" "withdraw" "privacy" "notice" -}}
   {{- with partial "shop/page.html" $k }}{{ $pages = merge $pages (dict $k .Permalink) }}{{ end -}}
 {{- end -}}
+{{- $a := ($c.company | default dict).address | default dict -}}
+{{- $parts := slice }}{{ range slice $a.street (printf "%v %v" ($a.postalCode | default "") ($a.city | default "")) $a.country }}{{ with strings.TrimSpace . }}{{ $parts = $parts | append . }}{{ end }}{{ end -}}
+{{- $addr := delimit $parts ", " -}}
 {{- dict
     "language" site.Language.Lang
     "currency" $cur
     "shop" (dict "name" (partial "shop/t.html" (dict "v" $c.site.name)) "url" ($c.site.url | default site.BaseURL)
                  "email" ($c.company.email | default "") "legal_name" ($c.company.legalName | default "")
-                 "reference_prefix" ($c.shop.referencePrefix | default ""))
+                 "reference_prefix" ($c.shop.referencePrefix | default "")
+                 "address" $addr "vat" ($c.company.vat | default "")
+                 "withdrawal_days" (int ($c.shop.returnDays | default 14)))
     "checkout" (dict "require_terms" $c.checkout.requireTerms "require_phone" $c.checkout.requirePhone)
     "shipping" (dict "countries" ($c.shipping.countries | default slice) "methods" $methods)
     "pages" $pages

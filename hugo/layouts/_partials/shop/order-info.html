@@ -1,0 +1,12 @@
+{{- /* EU (Directive 2011/83/EU art. 8(3)): delivery restrictions and accepted means of
+       payment, shown at the latest at the start of the ordering process (cart page). */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $names := index hugo.Data.goshop_countries site.Language.Lang | default hugo.Data.goshop_countries.en -}}
+<dl class="shop-order-info">
+  <dt>{{ i18n "shopDeliveryTo" }}</dt>
+  <dd>{{ with $c.shipping.countries }}{{ range $i, $cc := . }}{{ if $i }}, {{ end }}{{ index $names $cc | default $cc }}{{ end }}{{ else }}{{ partial "shop/t.html" (dict "v" ($c.shop.shipsTo | default "")) }}{{ end }}</dd>
+  {{- with $c.shop.paymentMethods }}
+  <dt>{{ i18n "shopPaymentMeans" }}</dt>
+  <dd>{{ delimit . ", " }}</dd>
+  {{- end }}
+</dl>

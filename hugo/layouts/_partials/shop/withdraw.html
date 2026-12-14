@@ -1,0 +1,24 @@
+{{- /* EU withdrawal function (Directive 2011/83/EU art. 11a): a form, reachable at any time
+       through the "Withdraw from contract here" link (shop/footer-links.html), with a
+       "Confirm withdrawal" button. The server (/api/shop/withdraw) emails an acknowledgement
+       with the statement and its date and time. Context: page. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $days := $c.shop.returnDays | default 14 -}}
+<div class="shop-withdraw">
+  <p>{{ i18n "shopWithdrawIntro" (dict "Days" $days) }}</p>
+  <form class="shop-form" method="post" action="{{ $c.endpoints.api }}/withdraw" data-shop-withdraw novalidate>
+    <p class="shop-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
+    <p class="shop-field"><label for="w-name">{{ i18n "shopName" }}</label><input id="w-name" type="text" name="name" required autocomplete="name" maxlength="200"></p>
+    <p class="shop-field"><label for="w-email">{{ i18n "shopWithdrawEmail" }}</label><input id="w-email" type="email" name="email" required autocomplete="email"></p>
+    <p class="shop-field"><label for="w-ref">{{ i18n "shopWithdrawRef" }}</label><input id="w-ref" type="text" name="reference" maxlength="60" autocomplete="off"{{ with $c.shop.referencePrefix }} placeholder="{{ . }}-…"{{ end }}></p>
+    <p class="shop-field"><label for="w-note">{{ i18n "shopWithdrawItems" }} <small>({{ i18n "shopOptional" }})</small></label><textarea id="w-note" name="note" rows="4" maxlength="2000"></textarea></p>
+    <p class="shop-note">{{ i18n "shopWithdrawHow" }}</p>
+    <p class="shop-error" data-error role="alert" hidden></p>
+    <p class="shop-actions"><button class="shop-button" type="submit">{{ i18n "shopWithdrawConfirm" }}</button></p>
+  </form>
+  <div class="shop-withdraw__done" data-done role="status" hidden>
+    <p><strong>{{ i18n "shopWithdrawDone" }}</strong> <span data-when></span></p>
+    <p>{{ i18n "shopWithdrawDoneText" }}</p>
+    {{ with partial "shop/page.html" "returns" }}<p><a class="shop-link" href="{{ .RelPermalink }}">{{ .Title }}</a></p>{{ end }}
+  </div>
+</div>

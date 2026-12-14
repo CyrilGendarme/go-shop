@@ -18,7 +18,8 @@ import (
 )
 
 const testCatalog = `{"language":"%s","currency":"EUR",
- "shop":{"name":"Test Shop","email":"shop@example.com","url":"https://shop.example","reference_prefix":"TS"},
+ "shop":{"name":"Test Shop","email":"shop@example.com","url":"https://shop.example","reference_prefix":"TS","legal_name":"Test SRL","address":"Rue 1, 1000 Bruxelles, Belgique","vat":"BE0123456789"},
+ "pages":{"withdraw":"https://shop.example/%s/withdraw/","returns":"https://shop.example/returns/","terms":"https://shop.example/terms/"},
  "checkout":{"require_terms":true},
  "shipping":{"countries":["BE","FR"],"methods":[
    {"id":"standard","title":"Standard","price_cents":490,"free_from_cents":10000,"requires_address":true},
@@ -29,7 +30,7 @@ func newShop(t *testing.T) (*Shop, *[]shopmail.Message) {
 	dir := t.TempDir()
 	for lang, name := range map[string]string{"fr": "T-shirt", "en": "Tee"} {
 		os.MkdirAll(filepath.Join(dir, lang), 0o755)
-		os.WriteFile(filepath.Join(dir, lang, "catalog.json"), []byte(strings.Replace(strings.Replace(testCatalog, "%s", lang, 1), "%s", name, 1)), 0o644)
+		os.WriteFile(filepath.Join(dir, lang, "catalog.json"), []byte(strings.Replace(strings.Replace(strings.Replace(testCatalog, "%s", lang, 1), "%s", lang, 1), "%s", name, 1)), 0o644)
 	}
 	var sent []shopmail.Message
 	s, err := New(Config{Dir: dir, Languages: []string{"fr", "en"}, Orders: orders.NewMemStore(), Logger: log.New(io.Discard, "", 0),
@@ -94,11 +95,42 @@ func TestCheckoutFlow(t *testing.T) {
 	if len(*sent) != 2 || (*sent)[0].To[0] != "a@example.com" || !strings.Contains((*sent)[0].Subject, "Commande") || (*sent)[1].To[0] != "shop@example.com" {
 		t.Fatalf("mails %+v", *sent)
 	}
+	for _, want := range []string{"Se rétracter du contrat ici: https://shop.example/fr/withdraw/", "Test SRL, Rue 1", "BE0123456789", "14 jours"} {
+		if !strings.Contains((*sent)[0].Body, want) {
+			t.Errorf("confirmation mail lacks %q:\n%s", want, (*sent)[0].Body)
+		}
+	}
 	code, o = call(t, s.Handler, "GET", "/api/shop/orders/"+ref+"?token="+token, "")
 	if code != 200 || o["status"] != "paid" || o["token"] != nil {
 		t.Fatalf("order %d %v", code, o)
 	}
 	if _, err := s.Pricer().Price(context.Background(), nil, payments.Cart{Items: []payments.CartItem{{SKU: sku, Quantity: 1}}}); err == nil {
 		t.Error("paid order can be paid again")
+	}
+}
+
+func TestWithdraw(t *testing.T) {
+	s, sent := newShop(t)
+	body := `{"lang":"fr","items":[{"sku":"tee|M","quantity":1}],"method":"standard","email":"A@example.com","accept_terms":true,
+	  "shipping":{"first_name":"Ann","last_name":"B","line1":"Rue 1","postal_code":"1000","city":"Bruxelles","country":"BE"}}`
+	_, o := call(t, s.Handler, "POST", "/api/shop/checkout", body)
+	ref := o["reference"].(string)
+	if code, _ := call(t, s.Handler, "POST", "/api/shop/withdraw", `{"lang":"fr","name":"Ann B","email":"a@example.com"}`); code != 422 {
+		t.Fatalf("withdrawal without reference or note: %d", code)
+	}
+	code, out := call(t, s.Handler, "POST", "/api/shop/withdraw", `{"lang":"fr","reference":"`+strings.ToLower(ref)+`","name":"Ann B","email":"a@example.com"}`)
+	if code != 200 || out["received_at"] == nil {
+		t.Fatalf("withdraw %d %v", code, out)
+	}
+	got, _ := s.Orders.Get(context.Background(), ref)
+	if len(got.Withdrawals) != 1 || got.Withdrawals[0].Name != "Ann B" {
+		t.Fatalf("withdrawal not recorded: %+v", got.Withdrawals)
+	}
+	if len(*sent) != 2 || (*sent)[0].To[0] != "a@example.com" || !strings.Contains((*sent)[0].Body, "Reçue le") || !strings.Contains((*sent)[0].Subject, "Rétractation") {
+		t.Fatalf("acknowledgement %+v", *sent)
+	}
+	// Unknown reference: still acknowledged, not attached.
+	if code, _ := call(t, s.Handler, "POST", "/api/shop/withdraw", `{"lang":"en","reference":"XX-1","name":"Bob","email":"b@example.com","note":"blue vase, ordered 1 Dec"}`); code != 200 || len(*sent) != 4 {
+		t.Fatalf("unknown ref %d %d", code, len(*sent))
 	}
 }

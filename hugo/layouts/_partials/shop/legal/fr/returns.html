@@ -4,6 +4,7 @@
 <p>Vous disposez de {{ $s.returnDays | default 14 }} jours à compter du jour où vous (ou une personne que vous désignez) recevez les produits pour vous rétracter, sans avoir à motiver votre décision.</p>
 <p>Pour vous rétracter, informez-nous clairement avant l'expiration du délai : par e-mail à {{ $mail }}, ou par courrier à {{ partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") }}, {{ partial "shop/legal/address.html" $c }}.
 Vous pouvez utiliser le formulaire type ci-dessous, sans que ce soit obligatoire.</p>
+{{ with partial "shop/page.html" "withdraw" }}<p>Le plus simple : utilisez notre formulaire en ligne, <a href="{{ .RelPermalink }}">{{ i18n "shopWithdrawLink" }}</a>. Vous recevez immédiatement un accusé de réception par e-mail.</p>{{ end }}
 <h2>Renvoi des articles</h2>
 <p>Renvoyez les articles dans les 14 jours suivant votre rétractation, non utilisés, dans leur état et leur emballage d'origine, à l'adresse ci-dessus.
 Les frais de retour sont à {{ if eq $s.returnShippingPaidBy "seller" }}notre charge{{ else }}votre charge{{ end }}. Vous êtes responsable de la dépréciation résultant de manipulations autres que celles nécessaires pour vérifier les articles.</p>

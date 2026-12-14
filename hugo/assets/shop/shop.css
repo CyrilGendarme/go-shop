@@ -168,3 +168,16 @@
   .shop-form__row { grid-template-columns: 1fr; }
   .shop-filters__sort { margin-left: 0; }
 }
+
+/* EU compliance blocks */
+.shop-form .shop-invalid { border-color: var(--shop-error); }
+.shop-price__lowest { display: block; font-size: .78em; color: var(--shop-muted); }
+.shop-product__vat { margin-top: -.4em; font-size: .85em; }
+.shop-order-info { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: .9em; color: var(--shop-muted); margin: 12px 0; }
+.shop-order-info dt { font-weight: 600; }
+.shop-order-info dd { margin: 0; }
+.shop-safety { margin: 32px 0; border-top: 1px solid var(--shop-line); padding-top: 12px; font-size: .9em; }
+.shop-safety summary { cursor: pointer; font-weight: 600; }
+.shop-safety dl { display: grid; grid-template-columns: minmax(8em, auto) 1fr; gap: 6px 16px; }
+.shop-safety dd { margin: 0; }
+.shop-withdraw { max-width: 640px; }

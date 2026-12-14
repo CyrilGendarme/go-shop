@@ -409,5 +409,32 @@ $$('[data-shop-contact]').forEach((form) => form.addEventListener('submit', asyn
   } catch { err.hidden = false; }
 }));
 
+/* ---------------- withdrawal form (EU right of withdrawal) ---------------- */
+$$('[data-shop-withdraw]').forEach((form) => form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('[data-error]', form);
+  err.hidden = true;
+  $$('.shop-invalid', form).forEach((el) => el.classList.remove('shop-invalid'));
+  const body = Object.fromEntries(new FormData(form));
+  body.lang = LANG;
+  const btn = $('button[type=submit]', form);
+  btn.disabled = true;
+  try {
+    const r = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await r.json().catch(() => ({}));
+    if (r.status === 422) {
+      (out.fields || []).forEach((f) => { const el = form.elements[f === 'reference' ? 'reference' : f]; if (el) el.classList.add('shop-invalid'); });
+      err.textContent = T.fields || 'Please check the highlighted fields.'; err.hidden = false; return;
+    }
+    if (!r.ok) throw new Error(String(r.status));
+    const done = form.parentElement.querySelector('[data-done]');
+    const when = $('[data-when]', done);
+    if (when) when.textContent = new Date(out.received_at).toLocaleString(LOCALE, { dateStyle: 'long', timeStyle: 'medium' });
+    form.hidden = true; done.hidden = false; done.focus?.();
+  } catch {
+    err.textContent = T.generic || 'Something went wrong. Please try again.'; err.hidden = false;
+  } finally { btn.disabled = false; }
+}));
+
 renderCount();
 window.addEventListener('storage', (e) => { if (e.key === KEY) renderCount(); });

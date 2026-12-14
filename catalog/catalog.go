@@ -77,6 +77,9 @@ type Info struct {
 	URL             string `json:"url"`
 	Email           string `json:"email"`
 	LegalName       string `json:"legal_name,omitempty"`
+	Address         string `json:"address,omitempty"`
+	VAT             string `json:"vat,omitempty"`
+	WithdrawalDays  int    `json:"withdrawal_days,omitempty"`
 	ReferencePrefix string `json:"reference_prefix,omitempty"`
 }
 

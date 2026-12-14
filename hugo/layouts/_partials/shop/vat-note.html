@@ -1,0 +1,6 @@
+{{- /* "VAT included" (or shop.vatNote, e.g. a VAT exemption notice), optionally followed by
+       "plus delivery" linked to the shipping page (dict "shipping" true). */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $d := cond (reflect.IsMap .) . dict -}}
+{{- with partial "shop/t.html" (dict "v" $c.shop.vatNote) }}{{ . }}{{ else }}{{ if $c.shop.vatIncluded }}{{ i18n "shopVATIncluded" }}{{ end }}{{ end -}}
+{{- if $d.shipping }}{{ with partial "shop/page.html" "shipping" }}, <a href="{{ .RelPermalink }}">{{ i18n "shopPlusDelivery" }}</a>{{ else }}, {{ i18n "shopPlusDelivery" }}{{ end }}{{ end -}}

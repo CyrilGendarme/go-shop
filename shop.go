@@ -18,6 +18,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	payments "github.com/CyrilGendarme/go-payments"
@@ -80,6 +81,8 @@ type Shop struct {
 	cfg    Config
 	log    *log.Logger
 	mailer shopmail.Sender
+	// withdrawDir keeps a JSON copy of every withdrawal statement (proof of receipt).
+	withdrawDir string
 }
 
 func env(k, def string) string {
@@ -119,6 +122,9 @@ func New(cfg Config) (*Shop, error) {
 		cfg.Rules.Description = cfg.Name
 	}
 	s := &Shop{Catalog: cat, Orders: cfg.Orders, cfg: cfg, log: logger, mailer: cfg.Mail}
+	if s.Orders == nil || cfg.OrdersDir != "" {
+		s.withdrawDir = filepath.Join(env("ORDERS_DIR", ordersDir(cfg.OrdersDir)), "withdrawals")
+	}
 	if s.Orders == nil {
 		fs, err := orders.NewFileStore(env("ORDERS_DIR", ordersDir(cfg.OrdersDir)))
 		if err != nil {
@@ -139,6 +145,7 @@ func New(cfg Config) (*Shop, error) {
 	mux.HandleFunc(cfg.APIPrefix+"/quote", s.handleQuote)
 	mux.HandleFunc(cfg.APIPrefix+"/checkout", s.handleCheckout)
 	mux.HandleFunc(cfg.APIPrefix+"/orders/", s.handleOrder)
+	mux.HandleFunc(cfg.APIPrefix+"/withdraw", s.handleWithdraw)
 	mux.HandleFunc(cfg.APIPrefix+"/admin/orders", s.handleAdmin)
 	mux.HandleFunc(cfg.APIPrefix+"/admin/orders/", s.handleAdmin)
 

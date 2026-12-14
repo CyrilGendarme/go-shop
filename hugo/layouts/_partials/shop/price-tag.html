@@ -1,6 +1,9 @@
-{{- /* Price with the struck "compare at" price and a sale badge. Context: product page. */ -}}
+{{- /* Price with the struck "compare at" price and a sale badge. Context: product page.
+       EU (Directive 98/6/EC art. 6a): a reduced price must be compared with the lowest price
+       of the previous 30 days. Set compareAt to that price; it is labelled as such. */ -}}
 {{- $p := . -}}
 <span class="shop-price" data-shop-price>
-  {{- with $p.Params.compareAt }}{{ if gt (float .) (float $p.Params.price) }}<s class="shop-price__was">{{ partial "shop/price.html" . }}</s> {{ end }}{{ end -}}
+  {{- with $p.Params.compareAt }}{{ if gt (float .) (float $p.Params.price) }}<s class="shop-price__was" title="{{ i18n "shopLowest30" }}">{{ partial "shop/price.html" . }}</s> {{ end }}{{ end -}}
   <span class="shop-price__now">{{ partial "shop/price.html" $p.Params.price }}</span>
+  {{- with $p.Params.compareAt }}{{ if gt (float .) (float $p.Params.price) }} <small class="shop-price__lowest">{{ i18n "shopLowest30" }}: {{ partial "shop/price.html" . }}</small>{{ end }}{{ end -}}
 </span>

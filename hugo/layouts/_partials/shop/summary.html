@@ -7,5 +7,6 @@
     <dt>{{ i18n "shopShipping" }}</dt><dd data-summary-shipping>…</dd>
     <dt class="shop-summary__total">{{ i18n "shopTotal" }}</dt><dd class="shop-summary__total" data-summary-total>…</dd>
   </dl>
+  <p class="shop-note">{{ partial "shop/vat-note.html" . }}</p>
   <p><a class="shop-link" href="{{ partial "shop/url.html" "cart" }}">{{ i18n "shopEditCart" }}</a></p>
 </aside>

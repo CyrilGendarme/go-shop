@@ -1,0 +1,25 @@
+{{- /* EU General Product Safety Regulation (2023/988, art. 19): an online offer shows the
+       manufacturer (name, postal and electronic address), the EU responsible person when the
+       manufacturer is outside the EU, and warnings or safety information.
+       Values: product front matter "safety" over shop.yaml "productSafety". Context: product page. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $s := merge ($c.productSafety | default dict) (.Params.safety | default dict) -}}
+<details class="shop-safety">
+  <summary>{{ i18n "shopSafety" }}</summary>
+  <dl>
+    <dt>{{ i18n "shopManufacturer" }}</dt>
+    <dd>{{ partial "shop/v.html" (dict "v" (partial "shop/t.html" (dict "v" $s.manufacturer)) "k" "productSafety.manufacturer") }}
+      {{- with partial "shop/t.html" (dict "v" $s.manufacturerAddress) }}<br>{{ . }}{{ else }}<br>{{ partial "shop/v.html" (dict "k" "productSafety.manufacturerAddress") }}{{ end }}
+      {{- with $s.manufacturerEmail }}<br>{{ if strings.Contains . "@" }}<a href="{{ printf "mailto:%s" . | safeURL }}">{{ . }}</a>{{ else }}<a href="{{ . }}">{{ . }}</a>{{ end }}{{ end }}</dd>
+    {{- with partial "shop/t.html" (dict "v" $s.responsiblePerson) }}
+    <dt>{{ i18n "shopResponsible" }}</dt>
+    <dd>{{ . | safeHTML }}</dd>
+    {{- end }}
+    <dt>{{ i18n "shopProductId" }}</dt>
+    <dd>{{ $.Title }}{{ with $.Params.sku }} ({{ . }}){{ end }}</dd>
+    {{- with partial "shop/t.html" (dict "v" $s.warnings) }}
+    <dt>{{ i18n "shopWarnings" }}</dt>
+    <dd>{{ . | markdownify }}</dd>
+    {{- end }}
+  </dl>
+</details>

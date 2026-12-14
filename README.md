@@ -38,6 +38,7 @@ The browser never sends a price. The server re-prices every cart from `catalog.j
 | **Orders** | Stored as `orders/<ref>.json` (FileStore), moving through the statuses draft → pending → paid, or failed / canceled / refunded / shipped. When an order is paid, one email goes to the customer (in the same 16 languages) and one to the shop. There is an admin API protected by `SHOP_ADMIN_TOKEN`. Implement `orders.Store` to use a database instead. |
 | **Legal pages** | Legal notice, terms of sale, privacy, cookies, returns (with the EU model withdrawal form) and shipping, in FR and EN, filled from `shop.yaml`. A missing value shows as a yellow `[to fill: company.vat]` and triggers a Hugo build warning. Have the texts checked by a lawyer for your activity. |
 | **Footer and SEO** | `shop/footer-links.html` (legal links and cookie settings), `shop/social.html`, and `shop/schema-org.html` (Organization / OnlineStore JSON-LD). Checkout pages are `noindex` and left out of the sitemap. |
+| **EU consumer law** | See [EU compliance](#eu-compliance) below: withdrawal button and form, "order with obligation to pay" button, VAT and delivery notes, 30-day lowest price on reductions, product safety (GPSR) block, legal info in the confirmation email. |
 | **Contact form** | `shop/contact-form.html` posts to `/api/contact`, with a honeypot, a rate limit and SMTP. |
 
 ## 1. Hugo side
@@ -155,6 +156,7 @@ You can also skip writing Go entirely: `go run github.com/CyrilGendarme/go-shop/
 | `POST /api/shop/quote` | `{lang, items, country, method}`: lines, delivery methods with their cost, and totals. |
 | `POST /api/shop/checkout` | Delivery form → draft order: `{reference, token, payment_sku, …}`. |
 | `GET /api/shop/orders/<ref>?token=` | The customer's order (thank-you page). |
+| `POST /api/shop/withdraw` | `{lang, reference, name, email, note}`: EU withdrawal statement. Always acknowledged by email (statement + date and time), attached to the order when reference and email match, and saved in `$ORDERS_DIR/withdrawals/`. |
 | `GET/POST /api/shop/admin/orders[/<ref>]` | With `Authorization: Bearer $SHOP_ADMIN_TOKEN`: list, read, and set a status (e.g. `shipped`). |
 | `/payments/…` | go-payments, priced from the stored order (`@order\|<ref>\|<token>`). |
 | `POST /api/contact` | The contact form. |
@@ -169,6 +171,23 @@ You can also skip writing Go entirely: `go run github.com/CyrilGendarme/go-shop/
 | `CONTACT_TO` | Overrides `company.email` for the contact form. |
 | `ORDERS_DIR` | Order files (default `orders`). Keep this folder private and back it up. |
 | `SHOP_ADMIN_TOKEN`, `ALLOWED_ORIGINS`, `ADDR` | Admin API, CORS for go-payments, listen address. |
+
+## EU compliance
+
+What go-shop does for EU consumer law (checked December 2026). It is not legal advice: have your texts checked for your country and activity.
+
+| Rule | What go-shop does | What you must do |
+|---|---|---|
+| **Withdrawal button** (Directive 2011/83/EU art. 11a, added by Directive (EU) 2023/2673, applies since 19 June 2026) | A "Withdraw from contract here" link in `shop/footer-links.html` (every page) opens the `withdraw` page: name, email, order reference or description, and a "Confirm withdrawal" button. The server emails an acknowledgement with the statement and its date and time, notifies the shop and keeps a JSON copy. | Keep `shop/footer-links.html` (or the link) in the footer of every page. Refund within 14 days. |
+| **Pre-contract information** (2011/83/EU art. 6 and 8) | Legal notice, terms, returns (with the model withdrawal form), shipping and privacy pages from `shop.yaml`. Delivery countries and payment methods on the cart page. Order summary with total, delivery and "VAT included" right before the order button. Terms checkbox (never pre-ticked). | Fill every `[to fill: …]` value. |
+| **Order button** (art. 8(2)) | The button that places the order reads "Order with obligation to pay" (or the official wording in each language). | — |
+| **Confirmation on a durable medium** (art. 8(7)) | The order email includes the seller's identity, address and VAT number, the withdrawal period, and links to the withdrawal form, returns and terms pages. | Configure SMTP. |
+| **Withdrawal period** | `shop.returnDays` cannot go below 14 (build warning). | — |
+| **Prices** (Directive 98/6/EC) | "VAT included, plus delivery" under the product price (`shop.vatNote` for a VAT exemption notice). A `compareAt` price is shown struck through and labelled "Lowest price in the last 30 days". | Only set `compareAt` to the lowest price you charged in the 30 days before the reduction. |
+| **Product safety** (GPSR, Regulation (EU) 2023/988 art. 19) | A "Product safety" block on each product page: manufacturer (name, postal and email address), EU responsible person, product identifier and warnings, from `shop.yaml` `productSafety` or the product's `safety` front matter. | Fill it. If you resell products made outside the EU (e.g. dropshipping), give the EU responsible person. |
+| **Online dispute resolution** | No link to the EU ODR platform: it closed on 20 July 2025 (Regulation (EU) 2024/3228). `legal.consumerMediation` shows a national body if you set one. | For Belgium, the Consumer Mediation Service. |
+| **Cookies and GDPR** | Consent banner: notice only when nothing optional is used; otherwise *Accept all* and *Refuse all* with equal weight, per-category choice, re-openable. No tracking script by default. Privacy policy from `shop.yaml` (processors, retention). | List your processors (`legal.processors`). |
+| **Accessibility** (European Accessibility Act, since 28 June 2025) | Labelled form fields, keyboard-usable buttons, `role="alert"` errors. | Micro-enterprises (fewer than 10 people and at most €2 million turnover) are exempt for services; others must meet EN 301 549 and publish an accessibility statement. |
 
 ## Tests
 

@@ -105,8 +105,18 @@ type Order struct {
 	Updated   time.Time `json:"updated"`
 	PaidAt    time.Time `json:"paid_at,omitempty"`
 	History   []Change  `json:"history"`
+	// Withdrawals are the consumer's withdrawal statements (EU right of withdrawal).
+	Withdrawals []Withdrawal `json:"withdrawals,omitempty"`
 	// Notified is set once the confirmation emails went out (they are sent once).
 	Notified bool `json:"notified,omitempty"`
+}
+
+// Withdrawal is a withdrawal statement sent through the shop's withdrawal form.
+type Withdrawal struct {
+	Time  time.Time `json:"time"`
+	Name  string    `json:"name"`
+	Email string    `json:"email"`
+	Note  string    `json:"note,omitempty"`
 }
 
 // SetStatus changes the status and records it.
