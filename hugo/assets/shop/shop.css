@@ -11,6 +11,8 @@
   --shop-sale: #b3261e;
   --shop-radius: 0;
   --shop-input-bg: #fff;
+  --shop-consent-bg: var(--shop-input-bg);
+  --shop-consent-text: #222;
   --shop-gap: 24px;
   --shop-thumb: 64px;
   --shop-gallery-max: 640px;
@@ -144,7 +146,7 @@
 .shop-footer-links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
 
 /* cookie consent (bottom bar) */
-.shop-consent { position: fixed; z-index: 1000; inset: auto 0 0 0; padding: 16px 20px; background: var(--shop-input-bg); color: #222;
+.shop-consent { position: fixed; z-index: 1000; inset: auto 0 0 0; padding: 16px 20px; background: var(--shop-consent-bg); color: var(--shop-consent-text);
   border-top: 1px solid var(--shop-line); box-shadow: 0 -12px 32px rgba(0, 0, 0, .12); }
 .shop-consent__inner { max-width: var(--shop-max); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: center; }
 .shop-consent h2 { margin: 0 0 4px; font-size: 1.05em; }

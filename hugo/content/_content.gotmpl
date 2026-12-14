@@ -27,7 +27,9 @@
   {{- $lang := .Language.Lang -}}
   {{- $prefix := strings.TrimSuffix "/" .LanguagePrefix -}}
   {{- $sites := dict "matrix" (dict "languages" (slice $lang)) -}}
-  {{- $shopSlug := partial "shop/t.html" (dict "v" (index $c.pages "shop") "lang" $lang) -}}
+  {{- /* pages.shop: false keeps the shop pages off, and catalog terms then live at /<lang>/<slug>/ (or their own url). */ -}}
+  {{- $shopSlug := "" -}}
+  {{- with index $c.pages "shop" }}{{ if ne (printf "%T" .) "bool" }}{{ $shopSlug = partial "shop/t.html" (dict "v" . "lang" $lang) }}{{ end }}{{ end -}}
   {{- range $key, $def := $system -}}
     {{- $slug := index $c.pages $key -}}
     {{- if and $slug (ne (printf "%T" $slug) "bool") -}}

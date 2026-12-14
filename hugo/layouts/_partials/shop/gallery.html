@@ -1,13 +1,15 @@
 {{- /* Swipeable product gallery with thumbnails (shop.js). Context: product page. */ -}}
+{{- $imgs := .Params.images | default slice -}}
+{{- if and (not $imgs) .Params.image }}{{ $imgs = slice .Params.image }}{{ end -}}
 <div class="shop-gallery" data-shop-gallery>
   <div class="shop-gallery__track" tabindex="0" aria-label="{{ .Title }}">
-    {{- range $i, $img := .Params.images }}
+    {{- range $i, $img := $imgs }}
     <figure class="shop-gallery__slide" id="img-{{ $i }}"><img src="{{ $img }}" alt="{{ $.Title }}{{ if $i }} - {{ add $i 1 }}{{ end }}" width="600" height="600" {{ if $i }}loading="lazy" {{ else }}fetchpriority="high" {{ end }}decoding="async"></figure>
     {{- end }}
   </div>
-  {{- if gt (len .Params.images) 1 }}
+  {{- if gt (len $imgs) 1 }}
   <ol class="shop-gallery__thumbs">
-    {{- range $i, $img := .Params.images }}
+    {{- range $i, $img := $imgs }}
     <li><a href="#img-{{ $i }}" data-thumb="{{ $i }}"><img src="{{ $img }}" alt="" width="80" height="80" loading="lazy"></a></li>
     {{- end }}
   </ol>

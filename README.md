@@ -65,7 +65,7 @@ Settings go in `data/shop.yaml`. If you prefer `shop.yaml` at the site root, mou
 | `shop` | Currency, referencePrefix, storageKey, shipsTo, processingDays, deliveryDays, returnDays, returnShippingPaidBy, refundDays and paymentMethods. The simple `shippingCents` / `freeShippingFromCents` are used when there are no `shipping.methods`. |
 | `shipping` | `countries` (ISO codes) and `methods[]`: id, title, description, `price`, `freeFrom`, `perItem`, `countries` and `requiresAddress`. Prices are in currency units; the `*Cents` variants are also accepted. |
 | `checkout` | `requireTerms`, `requirePhone` and `notes`. |
-| `pages` | Slug per language for shop, cart, delivery, payment, thanks, notice, terms, privacy, cookies, returns and shipping. Set one to `false` to write that page yourself. |
+| `pages` | Slug per language for shop, cart, delivery, payment, thanks, notice, terms, privacy, cookies, returns and shipping. Set one to `false` to write that page yourself. With `shop: false`, category, collection and tag pages go at `/<lang>/<slug>/` unless the term sets its own `url`. |
 | `titles` | Page titles per language. |
 | `catalog` | `categories[]`, `collections[]` and `tags[]` (id, title, slug, url, description, image, parent), plus `collectionBase` and `tagBase`. |
 | `consent` | `version`, `maxAgeDays`, `cookieName` and `categories[]` (id, title, description). |
@@ -115,7 +115,7 @@ The module generates its pages in every language with a content adapter (`hugo/c
 | `shop/contact-form.html (dict "email" "…")` | The contact form. |
 | `shop/t.html (dict "v" $value)`, `shop/config.html` | Read a localized value; the merged configuration. |
 
-Look: `shop.css` is neutral. Theme it with the `--shop-*` variables (`--shop-accent`, `--shop-line`, `--shop-soft`, `--shop-radius`, …) or the `.shop-*` classes. To change a string, override its `shop*` / `consent*` key in the site's i18n file.
+Look: `shop.css` is neutral. Theme it with the `--shop-*` variables (`--shop-accent`, `--shop-line`, `--shop-soft`, `--shop-radius`, `--shop-consent-bg`, `--shop-consent-text`, …) or the `.shop-*` classes. To change a string, override its `shop*` / `consent*` key in the site's i18n file.
 
 ## 2. Go side
 
