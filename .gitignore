@@ -4,7 +4,8 @@
 *.exe
 /shop-server
 .env
-/orders/
+# order files written at runtime (ORDERS_DIR defaults to "orders", which is also the Go package)
+/orders/*.json
 /exampleSite/public/
 /exampleSite/resources/
 /exampleSite/orders/
