@@ -1,0 +1,17 @@
+{{- /* Links to the categories (top level, or the children of .parent). dict: parent, kind (category|collection). */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $kind := .kind | default "category" -}}
+{{- $list := index $c.catalog (cond (eq $kind "category") "categories" "collections") | default slice -}}
+{{- $parent := .parent | default "" -}}
+{{- $items := slice }}{{ range $list }}{{ if eq (.parent | default "") $parent }}{{ $items = $items | append . }}{{ end }}{{ end -}}
+{{- with $items }}
+<nav class="shop-terms shop-terms--{{ $kind }}">
+  <ul>
+    {{- range . }}{{ with partial "shop/page.html" (printf "%s:%s" $kind .id) }}
+    <li><a href="{{ .RelPermalink }}">
+      {{- with .Params.image }}<img src="{{ . }}" alt="" loading="lazy" width="400" height="400">{{ end -}}
+      <span>{{ .Title }}</span></a></li>
+    {{- end }}{{ end }}
+  </ul>
+</nav>
+{{- end }}

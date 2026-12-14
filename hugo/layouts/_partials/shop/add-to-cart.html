@@ -1,20 +1,31 @@
-{{- /* Options + quantity + add to cart. Context: product page. Several on one page are fine. */ -}}
+{{- /* Options, quantity and "add to cart". Context: product page. Variants (price,
+       availability, image per option combination) are handled by shop.js. */ -}}
+{{- $soldOut := partial "shop/sold-out.html" . -}}
+{{- $variants := slice -}}
+{{- range .Params.variants -}}
+  {{- $v := dict "options" (.options | default dict) "disabled" (or (.disabled | default false) (eq .stock 0)) -}}
+  {{- with .price }}{{ $v = merge $v (dict "price" (float .)) }}{{ end -}}
+  {{- with .image }}{{ $v = merge $v (dict "image" .) }}{{ end -}}
+  {{- $variants = $variants | append $v -}}
+{{- end -}}
 <form class="shop-buy" data-shop-add
       data-sku="{{ .Params.sku }}" data-name="{{ .Title }}" data-price="{{ .Params.price }}"
-      data-image="{{ index (.Params.images | default (slice "")) 0 }}" data-url="{{ .RelPermalink }}">
+      data-image="{{ index (.Params.images | default (slice "")) 0 }}" data-url="{{ .RelPermalink }}"
+      {{- with $variants }} data-variants="{{ . | jsonify }}"{{ end }}>
   {{- range .Params.options }}
   <p class="shop-buy__row">
     <label>{{ .name }}
       <select name="{{ .name }}" required>
         <option value="">{{ i18n "shopChooseOption" }}</option>
-        {{- range .values }}<option value="{{ . }}">{{ . }}</option>{{ end }}
+        {{- range .values }}<option>{{ . }}</option>{{ end }}
       </select>
     </label>
   </p>
   {{- end }}
   <p class="shop-buy__row">
-    <label>{{ i18n "shopQuantity" }} <input type="number" name="quantity" value="1" min="1" max="99" step="1" inputmode="numeric"></label>
-    <button class="button" type="submit"{{ if .Params.disabled }} disabled{{ end }}>{{ i18n "shopAddToCart" }}</button>
+    <label>{{ i18n "shopQuantity" }} <input type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric"></label>
+    <button class="shop-button" type="submit"{{ if $soldOut }} disabled{{ end }} data-shop-buy-button>{{ if $soldOut }}{{ i18n "shopSoldOut" }}{{ else }}{{ i18n "shopAddToCart" }}{{ end }}</button>
   </p>
-  <p class="shop-buy__msg" data-added hidden>{{ i18n "shopAdded" }}{{ with partial "shop/page.html" "cartKey" }} – <a href="{{ .RelPermalink }}">{{ i18n "shopViewCart" }}</a>{{ end }}</p>
+  <p class="shop-buy__msg" data-added hidden role="status">{{ i18n "shopAdded" }} <a href="{{ partial "shop/url.html" "cart" }}">{{ i18n "shopViewCart" }}</a></p>
+  <p class="shop-buy__msg" data-unavailable hidden>{{ i18n "shopUnavailable" }}</p>
 </form>

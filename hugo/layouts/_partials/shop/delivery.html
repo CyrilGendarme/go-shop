@@ -1,0 +1,55 @@
+{{- /* Delivery step: contact, address, delivery method. shop.js keeps the answers in
+       localStorage, asks /api/shop/quote for the methods and prices, then goes to payment. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $names := index (hugo.Data.goshop_countries | default dict) site.Language.Lang | default (index hugo.Data.goshop_countries "en") -}}
+{{- $countries := $c.shipping.countries | default (slice "BE") -}}
+<div class="shop-two" data-shop-delivery data-api="{{ $c.endpoints.api }}" data-next="{{ partial "shop/url.html" "payment" }}" data-cart-url="{{ partial "shop/url.html" "cart" }}">
+  <form class="shop-form" novalidate>
+    <fieldset>
+      <legend>{{ i18n "shopContact" }}</legend>
+      <p><label>{{ i18n "shopMail" }} <input type="email" name="email" required autocomplete="email"></label></p>
+      {{- if true }}
+      <p><label>{{ i18n "shopPhone" }}{{ if not $c.checkout.requirePhone }} <small>({{ i18n "shopOptional" }})</small>{{ end }} <input type="tel" name="phone" autocomplete="tel"{{ if $c.checkout.requirePhone }} required{{ end }}></label></p>
+      {{- end }}
+    </fieldset>
+    <fieldset>
+      <legend>{{ i18n "shopAddress" }}</legend>
+      <div class="shop-form__row">
+        <p><label>{{ i18n "shopFirstName" }} <input name="first_name" required autocomplete="given-name"></label></p>
+        <p><label>{{ i18n "shopLastName" }} <input name="last_name" required autocomplete="family-name"></label></p>
+      </div>
+      <p><label>{{ i18n "shopCompany" }} <small>({{ i18n "shopOptional" }})</small> <input name="company" autocomplete="organization"></label></p>
+      <p><label>{{ i18n "shopLine1" }} <input name="line1" autocomplete="address-line1" data-address></label></p>
+      <p><label>{{ i18n "shopLine2" }} <small>({{ i18n "shopOptional" }})</small> <input name="line2" autocomplete="address-line2"></label></p>
+      <div class="shop-form__row">
+        <p><label>{{ i18n "shopPostalCode" }} <input name="postal_code" autocomplete="postal-code" data-address></label></p>
+        <p><label>{{ i18n "shopCity" }} <input name="city" autocomplete="address-level2" data-address></label></p>
+      </div>
+      <p><label>{{ i18n "shopCountry" }}
+        <select name="country" required autocomplete="country">
+          {{- range $countries }}<option value="{{ . }}">{{ index $names . | default . }}</option>{{ end }}
+        </select></label></p>
+    </fieldset>
+    <fieldset>
+      <legend>{{ i18n "shopDeliveryMethod" }}</legend>
+      <div class="shop-methods" data-methods><p class="shop-note">…</p></div>
+      <template data-method>
+        <label class="shop-method"><input type="radio" name="method" required>
+          <span><strong data-f="title"></strong> <span data-f="cost"></span><br><small data-f="description"></small></span></label>
+      </template>
+    </fieldset>
+    {{- if $c.checkout.notes }}
+    <fieldset>
+      <legend>{{ i18n "shopNotes" }} <small>({{ i18n "shopOptional" }})</small></legend>
+      <p><textarea name="notes" rows="3" maxlength="2000"></textarea></p>
+    </fieldset>
+    {{- end }}
+    <p class="shop-hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
+    <p class="shop-error" data-error role="alert" hidden></p>
+    <p class="shop-actions">
+      <a class="shop-link" href="{{ partial "shop/url.html" "cart" }}">{{ i18n "shopBackToCart" }}</a>
+      <button class="shop-button" type="submit">{{ i18n "shopToPayment" }}</button>
+    </p>
+  </form>
+  {{ partial "shop/summary.html" . }}
+</div>

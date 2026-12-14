@@ -1,0 +1,13 @@
+{{- /* JSON-LD Organization (OnlineStore) from shop.yaml, as a dict for a @graph. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $co := $c.company | default dict }}{{ $a := $co.address | default dict -}}
+{{- $org := dict "@type" (slice "Organization" "OnlineStore") "@id" (print site.Home.Permalink "#organization")
+     "name" (partial "shop/t.html" (dict "v" $c.site.name)) "url" site.Home.Permalink -}}
+{{- with $co.legalName }}{{ $org = merge $org (dict "legalName" .) }}{{ end -}}
+{{- with $co.email }}{{ $org = merge $org (dict "email" .) }}{{ end -}}
+{{- with $co.phone }}{{ $org = merge $org (dict "telephone" .) }}{{ end -}}
+{{- with $co.vat }}{{ $org = merge $org (dict "vatID" .) }}{{ end -}}
+{{- with $a.street }}{{ $org = merge $org (dict "address" (dict "@type" "PostalAddress" "streetAddress" . "postalCode" $a.postalCode "addressLocality" $a.city "addressCountry" $a.country)) }}{{ end -}}
+{{- with partial "shop/social.html" . }}{{ $s := slice }}{{ range . }}{{ $s = $s | append .url }}{{ end }}{{ $org = merge $org (dict "sameAs" $s) }}{{ end -}}
+{{- with $c.site.logo }}{{ $org = merge $org (dict "logo" (. | absURL)) }}{{ end -}}
+{{- return $org -}}

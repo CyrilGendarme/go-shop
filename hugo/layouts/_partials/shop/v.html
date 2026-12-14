@@ -1,0 +1,6 @@
+{{- /* A required shop.yaml value for legal pages: the value, or a visible "[to fill: key]"
+       (plus a build warning) when it is empty. (partial "shop/v.html" (dict "v" $x "k" "company.vat")) */ -}}
+{{- $v := partial "shop/t.html" (dict "v" .v) -}}
+{{- if $v }}{{ return $v }}{{ end -}}
+{{- warnf "go-shop: shop.yaml %s is empty (shown as [to fill] on %s)" .k site.Language.Lang -}}
+{{- return (printf "<mark class=\"shop-tofill\">[to fill: %s]</mark>" .k | safeHTML) -}}

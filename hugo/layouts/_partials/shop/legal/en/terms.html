@@ -1,0 +1,37 @@
+{{- $c := .c }}{{ $co := $c.company | default dict }}{{ $s := $c.shop }}{{ $l := $c.legal | default dict -}}
+{{- $name := partial "shop/t.html" (dict "v" $c.site.name) -}}
+{{- $seller := partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") -}}
+<h2>1. Seller</h2>
+<p>These terms apply to every order placed on {{ $c.site.domain | default (urls.Parse site.BaseURL).Host }} ({{ $name }}), operated by {{ $seller }},
+{{ partial "shop/legal/address.html" $c }}, VAT {{ partial "shop/v.html" (dict "v" $co.vat "k" "company.vat") }},
+email {{ with $co.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ else }}{{ partial "shop/v.html" (dict "k" "company.email") }}{{ end }}.
+By ticking the box before payment, you accept these terms.</p>
+<h2>2. Products and prices</h2>
+<p>Products are described as accurately as possible; colours may look slightly different on screen. Prices are in {{ $s.currency | upper }}, all taxes included.
+Delivery costs are shown before payment, at the delivery step. We may change prices at any time; the price that applies is the one shown when you order.</p>
+<h2>3. Order</h2>
+<p>You choose your products, add them to the cart, enter your contact and delivery details, choose a delivery method, accept these terms and pay.
+The contract is concluded when the payment is accepted; you then receive a confirmation by email with your order reference.
+We may refuse an order in case of an abnormal request, a payment problem or an earlier dispute with the customer.</p>
+<h2>4. Payment</h2>
+<p>Payment is due when ordering, by {{ delimit ($s.paymentMethods | default slice) ", " }}. Payments are processed by our payment providers
+({{ range $i, $p := $l.processors | default slice }}{{ if $i }}, {{ end }}{{ $p.name }}{{ end }}); we never see or store your card details.</p>
+<h2>5. Delivery</h2>
+<p>We ship to {{ partial "shop/t.html" (dict "v" ($s.shipsTo | default "the countries listed at the delivery step")) }}.
+Orders are prepared within {{ partial "shop/t.html" (dict "v" ($s.processingDays | default "a few working days")) }} and delivered within
+{{ partial "shop/t.html" (dict "v" ($s.deliveryDays | default "the time shown for the chosen method")) }}. {{ with partial "shop/page.html" "shipping" }}Details: <a href="{{ .RelPermalink }}">{{ .Title }}</a>.{{ end }}
+If your order has not arrived 30 days after the order date, contact us: you may cancel the order and be refunded.</p>
+<h2>6. Right of withdrawal</h2>
+<p>As a consumer, you may withdraw from the purchase within {{ $s.returnDays | default 14 }} days of receiving the goods, without giving a reason.
+{{ with partial "shop/page.html" "returns" }}The procedure and the model withdrawal form are on the page <a href="{{ .RelPermalink }}">{{ .Title }}</a>.{{ end }}
+Personalised or made-to-order items, and sealed hygiene products that were unsealed, cannot be returned.</p>
+<h2>7. Warranty</h2>
+<p>Consumers benefit from the legal guarantee of conformity of two years from delivery for any defect that existed at delivery. Contact us by email with your order reference and a description (photos help).</p>
+<h2>8. Liability</h2>
+<p>We are not liable for damage resulting from an improper use of the products, or for delays caused by the carrier or by force majeure.</p>
+<h2>9. Personal data</h2>
+<p>We use your data only to process your order. {{ with partial "shop/page.html" "privacy" }}See our <a href="{{ .RelPermalink }}">{{ .Title | lower }}</a>.{{ end }}</p>
+<h2>10. Disputes</h2>
+<p>These terms are governed by {{ partial "shop/t.html" (dict "v" ($l.governingLaw | default "the law of the seller's country")) }}. In case of a problem, write to us first: we will look for a friendly solution.
+{{ with $l.consumerMediation }}Consumers may also turn to: {{ partial "shop/t.html" (dict "v" .) }}.{{ end }}
+Otherwise, the competent courts are {{ partial "shop/t.html" (dict "v" ($l.courts | default "those of the seller's registered office")) }}, without prejudice to the mandatory rules protecting consumers in their country of residence.</p>

@@ -1,0 +1,2 @@
+{{- /* true when a product cannot be bought (stock: 0 or disabled: true). */ -}}
+{{- return (or (.Params.disabled | default false) (and (isset .Params "stock") (eq (int .Params.stock) 0))) -}}

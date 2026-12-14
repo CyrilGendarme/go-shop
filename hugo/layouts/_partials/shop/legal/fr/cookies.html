@@ -1,0 +1,20 @@
+{{- $c := .c }}{{ $l := $c.legal | default dict }}{{ $cats := $c.consent.categories | default slice -}}
+<p>Les cookies et technologies similaires (comme le stockage local) sont de petits fichiers enregistrés par votre navigateur.
+{{ if $cats }}Nous utilisons ceux nécessaires au fonctionnement du site, et les autres uniquement si vous les acceptez.{{ else }}Ce site utilise uniquement ceux nécessaires à son fonctionnement : aucun cookie publicitaire ni de mesure d'audience.{{ end }}</p>
+<h2>Ce que nous utilisons</h2>
+<table class="shop-table">
+  <thead><tr><th>Nom</th><th>Finalité</th><th>Durée</th><th>Type</th></tr></thead>
+  <tbody>
+    <tr><td>{{ partial "shop/cookie-name.html" $c }}</td><td>mémorise votre choix en matière de cookies</td><td>{{ div ($c.consent.maxAgeDays | default 182) 30 }} mois</td><td>strictement nécessaire</td></tr>
+    <tr><td>{{ $c.shop.storageKey }} (stockage local)</td><td>mémorise les articles de votre panier et vos coordonnées de livraison jusqu'à la commande</td><td>jusqu'à ce que vous vidiez le panier</td><td>strictement nécessaire</td></tr>
+    {{- range $l.cookies | default slice }}
+    <tr><td>{{ .name }}</td><td>{{ partial "shop/t.html" (dict "v" .purpose) }}</td><td>{{ partial "shop/t.html" (dict "v" .duration) }}</td><td>{{ partial "shop/t.html" (dict "v" .type) }}</td></tr>
+    {{- end }}
+  </tbody>
+</table>
+{{- with $cats }}
+<h2>Cookies facultatifs</h2>
+<ul>{{ range . }}<li><strong>{{ partial "shop/t.html" (dict "v" (.title | default .id)) }}</strong>{{ with .description }} : {{ partial "shop/t.html" (dict "v" .) }}{{ end }}</li>{{ end }}</ul>
+{{- end }}
+<h2>Votre choix</h2>
+<p>Vous pouvez modifier votre choix à tout moment : {{ partial "shop/cookie-settings.html" . }}. Vous pouvez aussi supprimer les cookies dans les réglages de votre navigateur.</p>

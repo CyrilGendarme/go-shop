@@ -1,0 +1,74 @@
+{{- /*
+  go-shop pages, generated in every language of the site from shop.yaml:
+  shop index, cart, delivery, payment, thank-you, legal pages, and one page per
+  category / collection / tag of catalog.*. Set pages.<key>: false in shop.yaml
+  to skip one (and write your own), or give a slug per language.
+  Templates: layouts/shop/<layout>.html (override them in the site).
+*/ -}}
+{{- $c := partial "shop/config.html" . -}}
+{{- $noindex := dict "robots" "noindex, nofollow" -}}
+{{- $system := dict
+    "shop"     (dict "layout" "shop"     "params" dict)
+    "cart"     (dict "layout" "cart"     "params" $noindex)
+    "delivery" (dict "layout" "delivery" "params" $noindex)
+    "payment"  (dict "layout" "payment"  "params" $noindex)
+    "thanks"   (dict "layout" "thanks"   "params" $noindex)
+    "notice"   (dict "layout" "legal"    "params" dict)
+    "terms"    (dict "layout" "legal"    "params" dict)
+    "privacy"  (dict "layout" "legal"    "params" dict)
+    "cookies"  (dict "layout" "legal"    "params" dict)
+    "returns"  (dict "layout" "legal"    "params" dict)
+    "shipping" (dict "layout" "legal"    "params" dict)
+-}}
+{{- range hugo.Sites -}}
+  {{- $site := . -}}
+  {{- $.AddPage (dict "path" "go-shop" "kind" "section" "title" "go-shop" "build" (dict "render" "never" "list" "never")
+        "sites" (dict "matrix" (dict "languages" (slice .Language.Lang)))) -}}
+  {{- $lang := .Language.Lang -}}
+  {{- $prefix := strings.TrimSuffix "/" .LanguagePrefix -}}
+  {{- $sites := dict "matrix" (dict "languages" (slice $lang)) -}}
+  {{- $shopSlug := partial "shop/t.html" (dict "v" (index $c.pages "shop") "lang" $lang) -}}
+  {{- range $key, $def := $system -}}
+    {{- $slug := index $c.pages $key -}}
+    {{- if and $slug (ne (printf "%T" $slug) "bool") -}}
+      {{- $slug = partial "shop/t.html" (dict "v" $slug "lang" $lang) -}}
+      {{- $title := partial "shop/t.html" (dict "v" (index $c.titles $key) "lang" $lang) | default (strings.FirstUpper $key) -}}
+      {{- $params := merge $def.params (dict "shopPage" $key) -}}
+      {{- $.AddPage (dict
+          "path" (printf "go-shop/%s" $key)
+          "kind" "page"
+          "type" "shop"
+          "layout" $def.layout
+          "url" (printf "%s/%s/" $prefix (strings.Trim $slug "/"))
+          "title" $title
+          "params" $params
+          "sites" $sites
+          "sitemap" (dict "disable" (isset $def.params "robots"))
+      ) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* Catalog terms. */ -}}
+  {{- range $kind := slice "category" "collection" "tag" -}}
+    {{- $list := index $c.catalog (printf "%ss" (cond (eq $kind "category") "categorie" $kind)) | default slice -}}
+    {{- $base := "" -}}
+    {{- if ne $kind "category" }}{{ $base = partial "shop/t.html" (dict "v" (index $c.catalog (printf "%sBase" $kind)) "lang" $lang) }}{{ end -}}
+    {{- range $term := $list -}}
+      {{- $id := $term.id -}}
+      {{- $slug := partial "shop/t.html" (dict "v" ($term.slug | default $id) "lang" $lang) -}}
+      {{- $url := partial "shop/t.html" (dict "v" $term.url "lang" $lang) -}}
+      {{- if not $url }}{{ $url = path.Join "/" $prefix $shopSlug $base $slug | printf "%s/" }}{{ end -}}
+      {{- $.AddPage (dict
+          "path" (printf "go-shop/%s/%s" $kind $id)
+          "kind" "page"
+          "type" "shop"
+          "layout" "taxon"
+          "url" $url
+          "title" (partial "shop/t.html" (dict "v" ($term.title | default $id) "lang" $lang))
+          "params" (dict "shopPage" (printf "%s:%s" $kind $id) "shopTermKind" $kind "shopTermID" $id
+                     "description" (partial "shop/t.html" (dict "v" $term.description "lang" $lang))
+                     "image" $term.image "parent" $term.parent)
+          "sites" $sites
+      ) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

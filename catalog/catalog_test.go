@@ -35,7 +35,7 @@ func TestPricer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.ItemTotal() != 3*5990+1490 || o.Items[0].Name != "Le Tabouret (Black)" {
+	if o.ItemTotal() != 3*5990+1490 || o.Items[0].Name != "Le Tabouret (Noir)" {
 		t.Fatalf("got %+v", o)
 	}
 	for _, sku := range []string{"stool", "stool|Pink", "nope", "stand|Black"} {
@@ -57,5 +57,40 @@ func TestShipping(t *testing.T) {
 	o, _ = price(c, Rules{ShippingFlat: 490, FreeShippingFrom: 5000}, payments.CartItem{SKU: "stool|Black", Quantity: 1})
 	if o.Shipping != 0 {
 		t.Fatalf("free shipping not applied: %d", o.Shipping)
+	}
+}
+
+func TestVariantsAndQuote(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "en"), 0o755)
+	os.WriteFile(filepath.Join(dir, "en", "catalog.json"), []byte(`{"currency":"EUR",
+	 "shipping":{"countries":["BE","FR"],"methods":[
+	   {"id":"standard","title":"Standard","price_cents":490,"free_from_cents":5000,"requires_address":true},
+	   {"id":"express","title":"Express","price_cents":990,"per_item_cents":100,"countries":["BE"],"requires_address":true}]},
+	 "products":{"tee":{"name":"Tee","price_cents":2900,"options":[{"name":"Size","values":["S","XL"]}],
+	   "variants":[{"options":{"Size":"XL"},"price_cents":3200},{"options":{"Size":"S"},"disabled":true}]}}}`), 0o644)
+	c, err := Load(dir, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Item("en", "tee|S", 1, 99); err == nil {
+		t.Error("disabled variant accepted")
+	}
+	q, err := c.Quote("en", []payments.CartItem{{SKU: "tee|XL", Quantity: 2}}, "BE", "express", Rules{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.SubtotalCents != 6400 || q.ShippingCents != 1090 || q.TotalCents != 7490 {
+		t.Fatalf("quote %+v", q)
+	}
+	q, _ = c.Quote("en", []payments.CartItem{{SKU: "tee|XL", Quantity: 2}}, "FR", "standard", Rules{})
+	if q.ShippingCents != 0 {
+		t.Fatalf("free shipping: %d", q.ShippingCents)
+	}
+	if _, err := c.Quote("en", []payments.CartItem{{SKU: "tee|XL", Quantity: 1}}, "FR", "express", Rules{}); err == nil {
+		t.Error("express to FR accepted")
+	}
+	if _, err := c.Quote("en", []payments.CartItem{{SKU: "tee|XL", Quantity: 1}}, "US", "standard", Rules{}); err == nil {
+		t.Error("US accepted")
 	}
 }

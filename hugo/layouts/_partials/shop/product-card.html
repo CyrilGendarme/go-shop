@@ -1,0 +1,12 @@
+{{- /* Product tile for grids. Context: product page. */ -}}
+{{- $img := index (.Params.images | default slice) 0 -}}
+{{- $soldOut := partial "shop/sold-out.html" . -}}
+<a class="shop-card{{ if $soldOut }} is-sold-out{{ end }}" href="{{ .RelPermalink }}">
+  <span class="shop-card__media">
+    {{- with $img }}<img src="{{ . }}" alt="{{ $.Title }}" loading="lazy" decoding="async" width="600" height="600">{{ end }}
+    {{- if $soldOut }}<span class="shop-badge">{{ i18n "shopSoldOut" }}</span>
+    {{- else }}{{ with .Params.compareAt }}{{ if gt (float .) (float $.Params.price) }}<span class="shop-badge shop-badge--sale">{{ i18n "shopSale" }}</span>{{ end }}{{ end }}{{ end }}
+  </span>
+  <span class="shop-card__name">{{ .Title }}</span>
+  {{ partial "shop/price-tag.html" . }}
+</a>

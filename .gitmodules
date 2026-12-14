@@ -1,0 +1,3 @@
+[submodule "go-payments"]
+	path = go-payments
+	url = ../go-payments.git

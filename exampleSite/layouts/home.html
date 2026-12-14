@@ -1,0 +1,8 @@
+{{ define "main" }}
+<section class="hero"><h1>{{ site.Title }}</h1><p>{{ if eq site.Language.Lang "fr" }}Objets simples, faits pour durer.{{ else }}Simple objects, made to last.{{ end }}</p>
+{{ with partial "shop/page.html" "shop" }}<a class="shop-button" href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}</section>
+<div class="shop-page">
+  {{ partial "shop/term-nav.html" (dict "kind" "category") }}
+  {{ partial "shop/grid.html" (dict "products" (partial "shop/products.html" (dict "limit" 8))) }}
+</div>
+{{ end }}

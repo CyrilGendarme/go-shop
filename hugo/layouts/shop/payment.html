@@ -1,0 +1,7 @@
+{{ define "main" }}
+<div class="shop-page shop-checkout">
+  {{ partial "shop/steps.html" "payment" }}
+  <h1 class="shop-page__title">{{ .Title }}</h1>
+  {{ partial "shop/payment.html" . }}
+</div>
+{{ end }}

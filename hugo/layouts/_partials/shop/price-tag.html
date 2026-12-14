@@ -1,0 +1,6 @@
+{{- /* Price with the struck "compare at" price and a sale badge. Context: product page. */ -}}
+{{- $p := . -}}
+<span class="shop-price" data-shop-price>
+  {{- with $p.Params.compareAt }}{{ if gt (float .) (float $p.Params.price) }}<s class="shop-price__was">{{ partial "shop/price.html" . }}</s> {{ end }}{{ end -}}
+  <span class="shop-price__now">{{ partial "shop/price.html" $p.Params.price }}</span>
+</span>

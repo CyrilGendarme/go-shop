@@ -1,0 +1,25 @@
+{{- $c := .c }}{{ $co := $c.company | default dict }}{{ $l := $c.legal | default dict -}}
+<h2>Responsable du traitement</h2>
+<p>{{ partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") }}, {{ partial "shop/legal/address.html" $c }}
+({{ with $co.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ else }}{{ partial "shop/v.html" (dict "k" "company.email") }}{{ end }}) est responsable des données personnelles collectées sur ce site.</p>
+<h2>Données collectées et finalités</h2>
+<ul>
+  <li><strong>Commandes</strong> : nom, e-mail, adresse de livraison, téléphone (facultatif), articles commandés et statut du paiement, pour livrer votre commande, envoyer la confirmation et gérer les retours (contrat). Les pièces comptables sont conservées {{ $l.dataRetentionYears | default 7 }} ans (obligation légale).</li>
+  <li><strong>Formulaire de contact</strong> : nom, e-mail et message, pour vous répondre (intérêt légitime). Conservés le temps nécessaire au traitement de la demande.</li>
+  <li><strong>Panier</strong> : le contenu de votre panier reste dans votre navigateur (stockage local) et ne nous est pas envoyé avant la commande.</li>
+</ul>
+<p>Nous ne vendons pas vos données et ne les utilisons pas à des fins publicitaires.</p>
+<h2>Destinataires</h2>
+<ul>
+  {{- range $l.processors | default slice }}
+  <li>{{ .name }} : {{ partial "shop/t.html" (dict "v" .purpose) }}{{ with .privacy }} (<a href="{{ . }}" rel="noopener">politique de confidentialité</a>){{ end }}</li>
+  {{- end }}
+  <li>Le transporteur qui livre votre colis (nom et adresse).</li>
+  {{- with $c.hosting }}{{ with .name }}<li>Notre hébergeur, {{ . }}, qui héberge le site et les commandes.</li>{{ end }}{{ end }}
+</ul>
+<h2>Vos droits</h2>
+<p>Vous pouvez accéder à vos données, les rectifier, les effacer, les recevoir, vous opposer à leur traitement ou le limiter, en écrivant à
+{{ with $co.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ else }}{{ partial "shop/v.html" (dict "k" "company.email") }}{{ end }}.
+Vous pouvez aussi introduire une réclamation auprès de l'autorité de protection des données : {{ partial "shop/t.html" (dict "v" ($l.supervisoryAuthority | default "l'autorité de votre pays")) }}.</p>
+<h2>Cookies</h2>
+<p>{{ with partial "shop/page.html" "cookies" }}Voir notre <a href="{{ .RelPermalink }}">{{ .Title | lower }}</a>.{{ end }}</p>

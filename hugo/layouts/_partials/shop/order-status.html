@@ -1,4 +1,17 @@
-{{- /* Order confirmation body: payment status from go-payments; empties the cart after a paid return. */ -}}
-<div class="shop-order" data-shop-order>
-  {{ partial "payments-status.html" (dict "endpoint" site.Params.shop.paymentsEndpoint "checking" (i18n "shopChecking")) }}
+{{- /* Thank-you page: payment status (go-payments) and the order summary; empties the cart. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+<div class="shop-order" data-shop-order data-api="{{ $c.endpoints.api }}">
+  {{ partial "payments-status.html" (dict "endpoint" $c.endpoints.payments "checking" (i18n "shopChecking")) }}
+  <div data-order hidden>
+    <p>{{ i18n "shopOrderRef" }} <strong data-ref></strong></p>
+    <p data-order-email-row>{{ i18n "shopMailSent" }} <strong data-email></strong></p>
+    <ul class="shop-summary__lines" data-summary-lines></ul>
+    <dl class="shop-summary__totals">
+      <dt>{{ i18n "shopSubtotal" }}</dt><dd data-summary-subtotal></dd>
+      <dt>{{ i18n "shopShipping" }}</dt><dd data-summary-shipping></dd>
+      <dt class="shop-summary__total">{{ i18n "shopTotal" }}</dt><dd class="shop-summary__total" data-summary-total></dd>
+    </dl>
+    <p><strong data-recap-method></strong><br><span data-recap-address></span></p>
+  </div>
+  <p><a class="shop-button" href="{{ partial "shop/url.html" "shop" | default site.Home.RelPermalink }}">{{ i18n "shopContinue" }}</a></p>
 </div>

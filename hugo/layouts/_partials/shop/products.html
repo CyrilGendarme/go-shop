@@ -1,6 +1,16 @@
-{{- /* All product pages of the current language: any page with a `sku` and a `price`.
-       dict: category (matches Params.shopCategories), limit. */ -}}
+{{- /* Product pages of the current language: every page with a `sku` and a `price`.
+       dict: category, collection, tag (ids, matched against shopCategories /
+       shopCollections / shopTags, subcategories included), limit, exclude (a page). */ -}}
 {{- $ps := where (where site.RegularPages "Params.sku" "!=" nil) "Params.price" "!=" nil -}}
-{{- with .category }}{{ $ps = where $ps "Params.shopCategories" "intersect" (slice .) }}{{ end -}}
+{{- with .category -}}
+  {{- $ids := slice . -}}
+  {{- $c := partialCached "shop/config.html" "c" -}}
+  {{- range $c.catalog.categories }}{{ if eq .parent $.category }}{{ $ids = $ids | append .id }}{{ end }}{{ end -}}
+  {{- $ps = where $ps "Params.shopCategories" "intersect" $ids -}}
+{{- end -}}
+{{- with .collection }}{{ $ps = where $ps "Params.shopCollections" "intersect" (slice .) }}{{ end -}}
+{{- with .tag }}{{ $ps = where $ps "Params.shopTags" "intersect" (slice .) }}{{ end -}}
+{{- with .exclude }}{{ $ps = where $ps "Permalink" "ne" .Permalink }}{{ end -}}
+{{- $ps = $ps.ByWeight -}}
 {{- with .limit }}{{ $ps = first . $ps }}{{ end -}}
 {{- return $ps -}}

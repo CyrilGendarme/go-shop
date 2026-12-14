@@ -1,0 +1,37 @@
+{{- $c := .c }}{{ $co := $c.company | default dict }}{{ $s := $c.shop }}{{ $l := $c.legal | default dict -}}
+{{- $name := partial "shop/t.html" (dict "v" $c.site.name) -}}
+{{- $seller := partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") -}}
+<h2>1. Vendeur</h2>
+<p>Les présentes conditions s'appliquent à toute commande passée sur {{ $c.site.domain | default (urls.Parse site.BaseURL).Host }} ({{ $name }}), exploité par {{ $seller }},
+{{ partial "shop/legal/address.html" $c }}, TVA {{ partial "shop/v.html" (dict "v" $co.vat "k" "company.vat") }},
+e-mail {{ with $co.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ else }}{{ partial "shop/v.html" (dict "k" "company.email") }}{{ end }}.
+En cochant la case avant le paiement, vous acceptez ces conditions.</p>
+<h2>2. Produits et prix</h2>
+<p>Les produits sont décrits le plus fidèlement possible ; les couleurs peuvent légèrement varier selon l'écran. Les prix sont indiqués en {{ $s.currency | upper }}, toutes taxes comprises.
+Les frais de livraison sont affichés avant le paiement, à l'étape livraison. Les prix peuvent changer à tout moment ; le prix applicable est celui affiché lors de la commande.</p>
+<h2>3. Commande</h2>
+<p>Vous choisissez vos produits, les ajoutez au panier, indiquez vos coordonnées et votre adresse de livraison, choisissez un mode de livraison, acceptez ces conditions et payez.
+Le contrat est conclu à l'acceptation du paiement ; vous recevez alors une confirmation par e-mail avec votre numéro de commande.
+Nous pouvons refuser une commande en cas de demande anormale, de problème de paiement ou de litige antérieur avec le client.</p>
+<h2>4. Paiement</h2>
+<p>Le paiement est exigible à la commande, par {{ delimit ($s.paymentMethods | default slice) ", " }}. Les paiements sont traités par nos prestataires
+({{ range $i, $p := $l.processors | default slice }}{{ if $i }}, {{ end }}{{ $p.name }}{{ end }}) ; nous ne voyons ni ne conservons vos données de carte.</p>
+<h2>5. Livraison</h2>
+<p>Nous livrons {{ partial "shop/t.html" (dict "v" ($s.shipsTo | default "dans les pays proposés à l'étape livraison")) }}.
+Les commandes sont préparées sous {{ partial "shop/t.html" (dict "v" ($s.processingDays | default "quelques jours ouvrés")) }} et livrées sous
+{{ partial "shop/t.html" (dict "v" ($s.deliveryDays | default "le délai indiqué pour le mode choisi")) }}. {{ with partial "shop/page.html" "shipping" }}Détails : <a href="{{ .RelPermalink }}">{{ .Title }}</a>.{{ end }}
+Si votre commande n'est pas arrivée 30 jours après la commande, contactez-nous : vous pouvez annuler la commande et être remboursé.</p>
+<h2>6. Droit de rétractation</h2>
+<p>En tant que consommateur, vous pouvez vous rétracter dans les {{ $s.returnDays | default 14 }} jours suivant la réception des produits, sans avoir à vous justifier.
+{{ with partial "shop/page.html" "returns" }}La procédure et le formulaire type de rétractation se trouvent sur la page <a href="{{ .RelPermalink }}">{{ .Title }}</a>.{{ end }}
+Les articles personnalisés ou fabriqués sur commande, et les produits d'hygiène descellés après la livraison, ne peuvent pas être retournés.</p>
+<h2>7. Garantie</h2>
+<p>Le consommateur bénéficie de la garantie légale de conformité de deux ans à compter de la livraison pour tout défaut existant lors de la livraison. Contactez-nous par e-mail avec votre numéro de commande et une description (des photos aident).</p>
+<h2>8. Responsabilité</h2>
+<p>Nous ne sommes pas responsables des dommages résultant d'une mauvaise utilisation des produits, ni des retards dus au transporteur ou à un cas de force majeure.</p>
+<h2>9. Données personnelles</h2>
+<p>Vos données servent uniquement au traitement de votre commande. {{ with partial "shop/page.html" "privacy" }}Voir notre <a href="{{ .RelPermalink }}">{{ .Title | lower }}</a>.{{ end }}</p>
+<h2>10. Litiges</h2>
+<p>Les présentes conditions sont régies par {{ partial "shop/t.html" (dict "v" ($l.governingLaw | default "le droit du pays du vendeur")) }}. En cas de problème, écrivez-nous d'abord : nous chercherons une solution amiable.
+{{ with $l.consumerMediation }}Le consommateur peut aussi s'adresser à : {{ partial "shop/t.html" (dict "v" .) }}.{{ end }}
+À défaut, les tribunaux compétents sont {{ partial "shop/t.html" (dict "v" ($l.courts | default "ceux du siège du vendeur")) }}, sans préjudice des règles impératives protégeant le consommateur dans son pays de résidence.</p>

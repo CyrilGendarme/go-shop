@@ -1,0 +1,38 @@
+{{- /* Cookie consent banner (included by shop/script.html).
+       No optional category in shop.yaml consent.categories → a simple notice with one
+       "OK" button (only necessary storage is used, as on makero.fr). With categories →
+       "Accept all" / "Refuse all" (same weight) and "Choose", stored per category.
+       The choice is a first-party cookie "<name>=v<version>:<categories>", 6 months;
+       raise consent.version to ask again. Re-open with any [data-cookie-settings]. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $cats := $c.consent.categories | default slice -}}
+{{- $name := partial "shop/cookie-name.html" $c -}}
+<section class="shop-consent" id="shop-consent" data-shop-consent data-name="{{ $name }}" data-version="{{ $c.consent.version | default 1 }}"
+         data-max-age="{{ mul ($c.consent.maxAgeDays | default 182) 86400 }}" aria-labelledby="shop-consent-title" hidden>
+  <div class="shop-consent__inner">
+    <div class="shop-consent__copy">
+      <h2 id="shop-consent-title">{{ i18n "consentTitle" }}</h2>
+      <p>{{ if $cats }}{{ i18n "consentTextChoice" }}{{ else }}{{ i18n "consentTextNotice" }}{{ end }}
+        {{ with partial "shop/page.html" "cookies" }}<a href="{{ .RelPermalink }}">{{ i18n "consentMore" }}</a>{{ end }}</p>
+      {{- with $cats }}
+      <form class="shop-consent__choices" data-consent-choices hidden>
+        <label class="shop-check"><input type="checkbox" checked disabled> <span><strong>{{ i18n "consentNecessary" }}</strong><br><small>{{ i18n "consentNecessaryText" }}</small></span></label>
+        {{- range . }}
+        <label class="shop-check"><input type="checkbox" name="{{ .id }}"> <span><strong>{{ partial "shop/t.html" (dict "v" (.title | default .id)) }}</strong>
+          {{- with .description }}<br><small>{{ partial "shop/t.html" (dict "v" .) }}</small>{{ end }}</span></label>
+        {{- end }}
+      </form>
+      {{- end }}
+    </div>
+    <div class="shop-consent__actions">
+      {{- if $cats }}
+      <button class="shop-button shop-button--ghost" type="button" data-consent="none">{{ i18n "consentRefuse" }}</button>
+      <button class="shop-button shop-button--ghost" type="button" data-consent="choose">{{ i18n "consentChoose" }}</button>
+      <button class="shop-button shop-button--ghost" type="button" data-consent="save" hidden>{{ i18n "consentSave" }}</button>
+      <button class="shop-button" type="button" data-consent="all">{{ i18n "consentAccept" }}</button>
+      {{- else }}
+      <button class="shop-button" type="button" data-consent="all">{{ i18n "consentOK" }}</button>
+      {{- end }}
+    </div>
+  </div>
+</section>

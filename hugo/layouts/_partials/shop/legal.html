@@ -1,0 +1,13 @@
+{{- /* Body of a generated legal page (.Params.shopPage = notice | terms | privacy | cookies
+       | returns | shipping), in the page language (falls back to English), filled from
+       shop.yaml. Extra text per page: legal.extra.<key> (markdown, per language). */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $key := .Params.shopPage -}}
+{{- $lang := site.Language.Lang -}}
+{{- $tpl := printf "shop/legal/%s/%s.html" $lang $key -}}
+{{- if not (templates.Exists (printf "_partials/%s" $tpl)) }}{{ $tpl = printf "shop/legal/en/%s.html" $key }}{{ end -}}
+<div class="shop-legal__body">
+  {{ partial $tpl (dict "c" $c "page" .) }}
+  {{- with index ($c.legal.extra | default dict) $key }}{{ partial "shop/t.html" (dict "v" .) | markdownify }}{{ end }}
+  {{- with $c.legal.lastUpdated }}<p class="shop-legal__updated"><small>{{ i18n "legalUpdated" }} {{ time.Format ":date_long" (time.AsTime .) }}</small></p>{{ end }}
+</div>

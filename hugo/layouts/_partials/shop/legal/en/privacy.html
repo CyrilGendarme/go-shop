@@ -1,0 +1,25 @@
+{{- $c := .c }}{{ $co := $c.company | default dict }}{{ $l := $c.legal | default dict -}}
+<h2>Who is responsible</h2>
+<p>{{ partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") }}, {{ partial "shop/legal/address.html" $c }}
+({{ with $co.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ else }}{{ partial "shop/v.html" (dict "k" "company.email") }}{{ end }}) is the controller of the personal data collected on this website.</p>
+<h2>What we collect and why</h2>
+<ul>
+  <li><strong>Orders</strong>: name, email, delivery address, phone (optional), ordered items and payment status, to deliver your order, send the confirmation and handle returns (contract). Accounting records are kept {{ $l.dataRetentionYears | default 7 }} years (legal obligation).</li>
+  <li><strong>Contact form</strong>: name, email and message, to answer you (legitimate interest). Kept as long as needed to handle the request.</li>
+  <li><strong>Cart</strong>: the content of your cart stays in your browser (local storage) and is not sent to us before you order.</li>
+</ul>
+<p>We do not sell your data and do not use it for advertising.</p>
+<h2>Who receives it</h2>
+<ul>
+  {{- range $l.processors | default slice }}
+  <li>{{ .name }}: {{ partial "shop/t.html" (dict "v" .purpose) }}{{ with .privacy }} (<a href="{{ . }}" rel="noopener">privacy policy</a>){{ end }}</li>
+  {{- end }}
+  <li>The carrier that delivers your parcel (name and address).</li>
+  {{- with $c.hosting }}{{ with .name }}<li>Our host, {{ . }}, which stores the website and the orders.</li>{{ end }}{{ end }}
+</ul>
+<h2>Your rights</h2>
+<p>You may access, correct, delete or receive your data, object to or restrict its use, by writing to
+{{ with $co.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ else }}{{ partial "shop/v.html" (dict "k" "company.email") }}{{ end }}.
+You may also complain to the data protection authority: {{ partial "shop/t.html" (dict "v" ($l.supervisoryAuthority | default "the authority of your country")) }}.</p>
+<h2>Cookies</h2>
+<p>{{ with partial "shop/page.html" "cookies" }}See our <a href="{{ .RelPermalink }}">{{ .Title | lower }}</a>.{{ end }}</p>

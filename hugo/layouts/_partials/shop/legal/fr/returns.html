@@ -1,0 +1,24 @@
+{{- $c := .c }}{{ $co := $c.company | default dict }}{{ $s := $c.shop -}}
+{{- $mail := "" }}{{ with $co.email }}{{ $mail = printf "<a href=\"mailto:%s\">%s</a>" . . | safeHTML }}{{ else }}{{ $mail = partial "shop/v.html" (dict "k" "company.email") }}{{ end -}}
+<h2>Droit de rétractation</h2>
+<p>Vous disposez de {{ $s.returnDays | default 14 }} jours à compter du jour où vous (ou une personne que vous désignez) recevez les produits pour vous rétracter, sans avoir à motiver votre décision.</p>
+<p>Pour vous rétracter, informez-nous clairement avant l'expiration du délai : par e-mail à {{ $mail }}, ou par courrier à {{ partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") }}, {{ partial "shop/legal/address.html" $c }}.
+Vous pouvez utiliser le formulaire type ci-dessous, sans que ce soit obligatoire.</p>
+<h2>Renvoi des articles</h2>
+<p>Renvoyez les articles dans les 14 jours suivant votre rétractation, non utilisés, dans leur état et leur emballage d'origine, à l'adresse ci-dessus.
+Les frais de retour sont à {{ if eq $s.returnShippingPaidBy "seller" }}notre charge{{ else }}votre charge{{ end }}. Vous êtes responsable de la dépréciation résultant de manipulations autres que celles nécessaires pour vérifier les articles.</p>
+<h2>Remboursement</h2>
+<p>Nous remboursons tous les paiements reçus, y compris les frais de livraison standard, dans les {{ $s.refundDays | default 14 }} jours suivant la réception de votre rétractation, avec le même moyen de paiement.
+Nous pouvons attendre d'avoir reçu les articles (ou une preuve de leur expédition).</p>
+<h2>Exceptions</h2>
+<p>Les articles personnalisés ou fabriqués sur commande, et les produits d'hygiène descellés après la livraison, ne peuvent pas être retournés.</p>
+<h2>Article défectueux ou erroné</h2>
+<p>Écrivez-nous dans les deux mois suivant la découverte du problème, avec votre numéro de commande et des photos : nous remplaçons ou remboursons l'article, à nos frais (garantie légale de conformité, deux ans à compter de la livraison).</p>
+<h2>Formulaire type de rétractation</h2>
+<blockquote class="shop-form-model">
+<p>À l'attention de {{ partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") }}, {{ partial "shop/legal/address.html" $c }}, {{ $mail }} :</p>
+<p>Je vous notifie par la présente ma rétractation du contrat portant sur la vente des biens ci-dessous : …<br>
+Commandé le … / reçu le … — Numéro de commande : …<br>
+Nom : … — Adresse : …<br>
+Date : … — Signature (uniquement en cas d'envoi sur papier)</p>
+</blockquote>

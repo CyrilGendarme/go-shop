@@ -1,7 +1,11 @@
-{{- /* Shop CSS (functional defaults, override with CSS variables) + product meta tags. */ -}}
+{{- /* In <head>: shop.css, product price meta tags, robots for checkout pages. */ -}}
 {{ $css := resources.Get "shop/shop.css" | minify | fingerprint -}}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
 {{- if and .Params.sku .Params.price }}
 <meta property="product:price:amount" content="{{ printf "%.2f" (float .Params.price) }}">
-<meta property="product:price:currency" content="{{ .Params.currency | default site.Params.shop.currency }}">
+<meta property="product:price:currency" content="{{ (.Params.currency | default (partialCached "shop/config.html" "c").shop.currency) | upper }}">
+<meta property="product:availability" content="{{ cond (partial "shop/sold-out.html" .) "out of stock" "in stock" }}">
+{{- end }}
+{{- if and (eq .Type "shop") .Params.robots (not .Site.Params.shopNoRobotsTag) }}
+<meta name="robots" content="{{ .Params.robots }}">
 {{- end }}

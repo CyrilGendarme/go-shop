@@ -1,0 +1,45 @@
+{{- /* Product grid with optional filters and sorting (client side, shop.js).
+       dict: products (default all), filters (bool: category / tag / collection chips + sort). */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $ps := .products | default (partial "shop/products.html" dict) -}}
+{{- $used := dict "category" slice "collection" slice "tag" slice -}}
+{{- range $ps -}}
+  {{- $used = merge $used (dict "category" (union $used.category (.Params.shopCategories | default slice))
+                                "collection" (union $used.collection (.Params.shopCollections | default slice))
+                                "tag" (union $used.tag (.Params.shopTags | default slice))) -}}
+{{- end -}}
+<div class="shop-listing" data-shop-filter>
+  {{- if and .filters (gt (len $ps) 1) }}
+  <div class="shop-filters">
+    {{- range $kind := slice "category" "collection" "tag" }}
+      {{- $list := index $c.catalog (cond (eq $kind "category") "categories" (printf "%ss" $kind)) | default slice -}}
+      {{- $terms := slice }}{{ range $list }}{{ if in (index $used $kind) .id }}{{ $terms = $terms | append . }}{{ end }}{{ end -}}
+      {{- if gt (len $terms) 1 }}
+      <fieldset class="shop-filters__group" data-filter-kind="{{ $kind }}">
+        <legend>{{ i18n (printf "shopFilter_%s" $kind) }}</legend>
+        {{- range $terms }}
+        <label class="shop-chip"><input type="checkbox" value="{{ .id }}"> {{ partial "shop/t.html" (dict "v" (.title | default .id)) }}</label>
+        {{- end }}
+      </fieldset>
+      {{- end }}
+    {{- end }}
+    <label class="shop-filters__sort">{{ i18n "shopSortBy" }}
+      <select data-shop-sort>
+        <option value="">{{ i18n "shopSortDefault" }}</option>
+        <option value="price-asc">{{ i18n "shopSortPriceAsc" }}</option>
+        <option value="price-desc">{{ i18n "shopSortPriceDesc" }}</option>
+        <option value="name">{{ i18n "shopSortName" }}</option>
+      </select>
+    </label>
+  </div>
+  {{- end }}
+  <ul class="shop-grid">
+    {{- range $i, $p := $ps }}
+    <li data-category="{{ delimit ($p.Params.shopCategories | default slice) " " }}" data-collection="{{ delimit ($p.Params.shopCollections | default slice) " " }}"
+        data-tag="{{ delimit ($p.Params.shopTags | default slice) " " }}" data-price="{{ $p.Params.price }}" data-name="{{ $p.Title }}" data-order="{{ $i }}">
+      {{ partial "shop/product-card.html" $p }}
+    </li>
+    {{- end }}
+  </ul>
+  <p class="shop-empty" data-shop-noresults {{ if $ps }}hidden{{ end }}>{{ i18n "shopNoResults" }}</p>
+</div>

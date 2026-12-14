@@ -1,0 +1,29 @@
+{{- /* Complete product body (gallery, price, options, description, terms, related).
+       Context: product page. The default layouts/product/page.html is just this. */ -}}
+<article class="shop-product" itemscope>
+  {{ partial "shop/breadcrumbs.html" . }}
+  <div class="shop-product__top">
+    {{ partial "shop/gallery.html" . }}
+    <div class="shop-product__info">
+      <h1 class="shop-product__title">{{ .Title }}</h1>
+      <p class="shop-product__price">{{ partial "shop/price-tag.html" . }}</p>
+      {{ with .Params.summary }}<p class="shop-product__summary">{{ . }}</p>{{ end }}
+      {{ partial "shop/add-to-cart.html" . }}
+      {{- with partial "shop/terms-of.html" (dict "page" . "kind" "category") }}
+      <p class="shop-product__terms">{{ i18n "shopFilter_category" }}: {{ range $i, $t := . }}{{ if $i }}, {{ end }}<a href="{{ $t.RelPermalink }}">{{ $t.Title }}</a>{{ end }}</p>
+      {{- end }}
+      {{- with partial "shop/terms-of.html" (dict "page" . "kind" "tag") }}
+      <p class="shop-product__terms">{{ range . }}<a class="shop-chip" href="{{ .RelPermalink }}">#{{ .Title }}</a> {{ end }}</p>
+      {{- end }}
+    </div>
+  </div>
+  <div class="shop-product__content">{{ .Content }}</div>
+  {{- $cat := index (.Params.shopCategories | default (slice "")) 0 -}}
+  {{- with partial "shop/products.html" (dict "category" $cat "exclude" . "limit" 4) }}
+  <section class="shop-related">
+    <h2>{{ i18n "shopRelated" }}</h2>
+    {{ partial "shop/grid.html" (dict "products" .) }}
+  </section>
+  {{- end }}
+  <script type="application/ld+json">{{ merge (dict "@context" "https://schema.org") (partial "shop/schema-product.html" (dict "page" .)) | jsonify | safeJS }}</script>
+</article>

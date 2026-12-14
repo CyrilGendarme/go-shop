@@ -1,0 +1,11 @@
+{{- /* Order summary box filled by shop.js (delivery and payment steps). */ -}}
+<aside class="shop-summary" data-shop-summary>
+  <h2>{{ i18n "shopYourOrder" }}</h2>
+  <ul class="shop-summary__lines" data-summary-lines></ul>
+  <dl class="shop-summary__totals">
+    <dt>{{ i18n "shopSubtotal" }}</dt><dd data-summary-subtotal>…</dd>
+    <dt>{{ i18n "shopShipping" }}</dt><dd data-summary-shipping>…</dd>
+    <dt class="shop-summary__total">{{ i18n "shopTotal" }}</dt><dd class="shop-summary__total" data-summary-total>…</dd>
+  </dl>
+  <p><a class="shop-link" href="{{ partial "shop/url.html" "cart" }}">{{ i18n "shopEditCart" }}</a></p>
+</aside>

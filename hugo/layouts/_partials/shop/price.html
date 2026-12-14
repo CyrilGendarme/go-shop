@@ -1,4 +1,5 @@
 {{- /* Price as text for the current language: (partial "shop/price.html" 29.9) or (dict "amount" 29.9 "currency" "EUR"). */ -}}
-{{- $amount := . }}{{ $cur := site.Params.shop.currency -}}
-{{- if reflect.IsMap . }}{{ $amount = .amount }}{{ $cur = .currency | default $cur }}{{ end -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $amount := . }}{{ $cur := $c.shop.currency | upper -}}
+{{- if reflect.IsMap . }}{{ $amount = .amount }}{{ $cur = .currency | default $cur | upper }}{{ end -}}
 {{- return lang.FormatCurrency 2 $cur (float $amount) -}}

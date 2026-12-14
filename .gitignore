@@ -4,3 +4,8 @@
 *.exe
 /shop-server
 .env
+/orders/
+/exampleSite/public/
+/exampleSite/resources/
+/exampleSite/orders/
+/exampleSite/.hugo_build.lock

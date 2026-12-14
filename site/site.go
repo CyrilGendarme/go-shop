@@ -26,7 +26,7 @@ func Handler(cfg Config) http.Handler {
 		cfg.DefaultLang = cfg.Languages[0]
 	}
 	if cfg.ImmutablePrefixes == nil {
-		cfg.ImmutablePrefixes = []string{"/css/", "/js/", "/fonts/", "/images/", "/wp-content/"}
+		cfg.ImmutablePrefixes = []string{"/css/", "/js/", "/fonts/", "/images/", "/shop/", "/wp-content/"}
 	}
 	fs := http.FileServer(http.Dir(cfg.Dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

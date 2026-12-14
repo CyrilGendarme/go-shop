@@ -1,0 +1,21 @@
+{{- $c := .c }}{{ $s := $c.shop }}{{ $names := index hugo.Data.goshop_countries site.Language.Lang | default hugo.Data.goshop_countries.en -}}
+<h2>Où livrons-nous ?</h2>
+<p>{{ with $c.shipping.countries }}{{ range $i, $cc := . }}{{ if $i }}, {{ end }}{{ index $names $cc | default $cc }}{{ end }}.{{ else }}{{ partial "shop/t.html" (dict "v" ($s.shipsTo | default "")) }}{{ end }}</p>
+<h2>Modes et frais de livraison</h2>
+<table class="shop-table">
+  <thead><tr><th>Mode</th><th>Frais</th><th>Pays</th></tr></thead>
+  <tbody>
+  {{- range $c.shipping.methods }}
+    {{- $price := cond (isset . "priceCents") (div (float (.priceCents | default 0)) 100) (float (.price | default 0)) -}}
+    {{- $free := cond (isset . "freeFromCents") (div (float (.freeFromCents | default 0)) 100) (float (.freeFrom | default 0)) -}}
+    <tr><td><strong>{{ partial "shop/t.html" (dict "v" .title) }}</strong>{{ with .description }}<br><small>{{ partial "shop/t.html" (dict "v" .) }}</small>{{ end }}</td>
+      <td>{{ if eq $price 0.0 }}gratuit{{ else }}{{ partial "shop/price.html" $price }}{{ with $free }}, gratuit dès {{ partial "shop/price.html" . }}{{ end }}{{ end }}</td>
+      <td>{{ with .countries }}{{ range $i, $cc := . }}{{ if $i }}, {{ end }}{{ index $names $cc | default $cc }}{{ end }}{{ else }}tous{{ end }}</td></tr>
+  {{- end }}
+  </tbody>
+</table>
+<h2>Délais</h2>
+<p>Les commandes sont préparées sous {{ partial "shop/t.html" (dict "v" ($s.processingDays | default "quelques jours ouvrés")) }}, puis livrées sous
+{{ partial "shop/t.html" (dict "v" ($s.deliveryDays | default "le délai annoncé par le transporteur")) }}. Vous recevez un e-mail à l'expédition du colis.</p>
+<h2>Un problème ?</h2>
+<p>Si le colis est endommagé, notez-le sur le bon de livraison ou refusez-le, et prévenez-nous dans les 48 heures avec des photos. {{ with partial "shop/page.html" "returns" }}Voir aussi <a href="{{ .RelPermalink }}">{{ .Title | lower }}</a>.{{ end }}</p>

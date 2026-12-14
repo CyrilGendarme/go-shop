@@ -1,0 +1,28 @@
+# go-shop example site: cd exampleSite && hugo server   (templates only)
+# or the whole shop: hugo && go run ../cmd/shop-server -dir public -langs fr,en
+baseURL = "http://localhost:8080/"
+title = "Atelier Exemple"
+defaultContentLanguage = "fr"
+defaultContentLanguageInSubdir = true
+enableRobotsTXT = true
+disableKinds = ["taxonomy", "term"]
+
+[languages.fr]
+  contentDir = "content/fr"
+  label = "Français"
+  locale = "fr-BE"
+  weight = 1
+[languages.en]
+  contentDir = "content/en"
+  label = "English"
+  locale = "en-GB"
+  weight = 2
+
+[outputs]
+  home = ["HTML", "RSS", "Catalog"]
+
+[module]
+  # paths relative to themes/ (here: the module next to this folder)
+  replacements = "github.com/CyrilGendarme/go-shop/hugo -> ../../hugo, github.com/CyrilGendarme/go-payments/hugo -> ../../go-payments/hugo"
+  [[module.imports]]
+    path = "github.com/CyrilGendarme/go-shop/hugo"

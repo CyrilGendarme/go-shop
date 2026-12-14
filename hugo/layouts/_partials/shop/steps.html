@@ -1,0 +1,10 @@
+{{- /* Checkout progress: cart › delivery › payment. Context: current step key. */ -}}
+{{- $cur := . -}}{{ $done := true -}}
+<ol class="shop-steps">
+  {{- range $k := slice "cart" "delivery" "payment" }}
+  {{- if eq $k $cur }}{{ $done = false }}{{ end }}
+  <li{{ if eq $k $cur }} aria-current="step"{{ else if $done }} class="is-done"{{ end }}>
+    {{- if $done }}<a href="{{ partial "shop/url.html" $k }}">{{ i18n (printf "shopStep_%s" $k) }}</a>{{ else }}{{ i18n (printf "shopStep_%s" $k) }}{{ end -}}
+  </li>
+  {{- end }}
+</ol>

@@ -1,0 +1,5 @@
+{{- /* Social links from shop.yaml social (name: url); empty ones are hidden. Returns a slice of dict name/url. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $out := slice -}}
+{{- range $k, $v := $c.social | default dict }}{{ with $v }}{{ $out = $out | append (dict "name" $k "url" .) }}{{ end }}{{ end -}}
+{{- return $out -}}

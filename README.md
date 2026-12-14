@@ -1,104 +1,125 @@
 # go-shop
 
-Reusable shop layer for Hugo sites, built on top of
-[go-payments](../go-payments) (Stripe + PayPal). One repo, two halves:
+A reusable shop for multilingual Hugo sites, with a small Go server. It includes:
 
-| Half | Import path | What it gives a site |
+* a product catalogue with categories, collections, tags, variants and stock
+* a cart, a delivery step and a payment step (Stripe and PayPal through
+  [go-payments](https://github.com/CyrilGendarme/go-payments), included as a git submodule)
+* a thank-you page, stored orders and order emails
+* legal pages and a cookie consent banner
+
+All of it is configured from one file, `shop.yaml`.
+
+```
+git clone --recurse-submodules git@github.com:CyrilGendarme/go-shop.git
+cd go-shop/exampleSite && hugo && go run ../cmd/shop-server -dir public -langs fr,en
+# → http://localhost:8080
+```
+
+| Part | Import path | What it gives a site |
 |---|---|---|
-| Go | `github.com/CyrilGendarme/go-shop` | a server: static Hugo build + language redirect + 404s, `/payments` priced from the Hugo catalog, `/api/contact` (SMTP) |
-| Hugo module | `github.com/CyrilGendarme/go-shop/hugo` | `catalog.json` output, partials (price, gallery, add-to-cart, cart, order status, contact form, product JSON-LD), `shop.js` (localStorage cart), `shop.css`, FR/EN strings |
+| Hugo module | `github.com/CyrilGendarme/go-shop/hugo` | Generated pages, templates, partials, `shop.js`, `shop.css`, strings in EN, FR, NL and DE, and `catalog.json`. |
+| Go package | `github.com/CyrilGendarme/go-shop` | One `http.Handler`: the static site, delivery and checkout API, orders, emails, `/payments` and `/api/contact`. |
+| go-payments | submodule `go-payments/` | The Stripe and PayPal checkout. |
 
-The browser never sends prices: the cart holds SKUs, the server re-prices every checkout
-from the `catalog.json` that Hugo generated from product front matter.
-Built from galleryminimalist.com, the first site using it.
+The browser never sends a price. The server re-prices every cart from `catalog.json`. Hugo writes that file from the product pages and `shop.yaml`. An order is priced once, at the delivery step, and payment charges that stored order.
 
-```
-catalog/        Load public/<lang>/catalog.json, validate SKUs, go-payments Pricer (shipping rules)
-contact/        JSON contact endpoint, honeypot, rate limit, SMTP (env SMTP_*, CONTACT_TO)
-site/           static file handler: "/" → preferred language, per-language 404, security headers
-shop.go         shop.New(Config) wires all of the above; shop.ListenAndServe
-cmd/shop-server generic server, usable as is (flags -dir -langs -name -email -currency)
-hugo/           the Hugo module
-```
+## What a site gets
+
+| Feature | How |
+|---|---|
+| **Cookie consent** | A bottom banner. With no optional category, it is a simple notice with one button: only necessary storage is used, as on makero.fr. With categories in `consent.categories`, it offers *Accept all* and *Refuse all* with the same weight, plus *Choose*, stored per category. The choice is a first-party cookie `<name>=v<version>:<cats>`, kept 6 months. Raise `consent.version` to ask again. `[data-cookie-settings]` (partial `shop/cookie-settings.html`) re-opens the banner. To load a script only after consent, use `<script type="text/plain" data-consent="analytics">`. For iframes, use `<div data-consent-embed="embeds" data-src="…">`. In JS, `window.ShopConsent`. |
+| **Categories, collections, tags** | Declared in `shop.yaml` `catalog`, with a title, slug, description and image per language. Categories can have a parent. Each one gets a page (e.g. `/fr/boutique/vases/`, `/en/shop/collection/summer-2026/`, `/en/shop/tag/gift/`). Products link to them with `shopCategories`, `shopCollections` and `shopTags`. Grids filter by category, collection or tag and sort by price or name in the browser. |
+| **Products** | Any page with a `sku` and a `price`. It can also have options, variants (each with its own price, availability or image), `compareAt` (sale price), `stock: 0` (sold out) and `disabled`. There is a default product template (`layouts/product/page.html`) with gallery, breadcrumbs, related products and JSON-LD Product/Offer. |
+| **Cart** | The cart is kept in `localStorage` (`window.ShopCart`). The cart link shows a counter, and the cart page lets the customer change quantities. |
+| **Delivery page** | Contact details, address, country (from `shipping.countries`) and delivery method. Each method can have its own countries, price, free-from amount, per-item cost, and can skip the address (pickup). Prices are live from `/api/shop/quote`. |
+| **Payment page** | A recap and the terms checkbox, then the order is created (`/api/shop/checkout`) and the go-payments buttons appear: cards, Apple Pay, Google Pay, Bancontact through Stripe, and PayPal. |
+| **Thank-you page** | Payment status, order number, lines and address. It empties the cart. |
+| **Orders** | Stored as `orders/<ref>.json` (FileStore), moving through the statuses draft → pending → paid, or failed / canceled / refunded / shipped. When an order is paid, one email goes to the customer (EN, FR, NL or DE) and one to the shop. There is an admin API protected by `SHOP_ADMIN_TOKEN`. Implement `orders.Store` to use a database instead. |
+| **Legal pages** | Legal notice, terms of sale, privacy, cookies, returns (with the EU model withdrawal form) and shipping, in FR and EN, filled from `shop.yaml`. A missing value shows as a yellow `[to fill: company.vat]` and triggers a Hugo build warning. Have the texts checked by a lawyer for your activity. |
+| **Footer and SEO** | `shop/footer-links.html` (legal links and cookie settings), `shop/social.html`, and `shop/schema-org.html` (Organization / OnlineStore JSON-LD). Checkout pages are `noindex` and left out of the sitemap. |
+| **Contact form** | `shop/contact-form.html` posts to `/api/contact`, with a honeypot, a rate limit and SMTP. |
 
 ## 1. Hugo side
 
-`hugo.toml` of the site:
+`hugo.toml` of the site (Hugo ≥ 0.153):
 
 ```toml
 [module]
   # local development: paths are relative to the site's themes/ folder
-  replacements = "github.com/CyrilGendarme/go-shop/hugo -> ../../../ProjetsIT/go-shop/hugo, github.com/CyrilGendarme/go-payments/hugo -> ../../../ProjetsIT/go-payments/hugo"
+  replacements = "github.com/CyrilGendarme/go-shop/hugo -> ../../../ProjetsIT/go-shop/hugo, github.com/CyrilGendarme/go-payments/hugo -> ../../../ProjetsIT/go-shop/go-payments/hugo"
   [[module.imports]]
     path = "github.com/CyrilGendarme/go-shop/hugo"
 
 [outputs]
   home = ["HTML", "RSS", "Catalog"]   # Catalog = public/<lang>/catalog.json
-
-[params.shop]                         # all optional, defaults in hugo/hugo.toml
-  currency = "EUR"
-  storageKey = "mysite-cart-v1"       # localStorage key, one per site
-  paymentsEndpoint = "/payments"
-  contactEndpoint = "/api/contact"
-  cartKey = "cart"                    # translationKey of the cart page
-  orderKey = "order"                  # translationKey of the order/return page
 ```
+
+Settings go in `data/shop.yaml`. If you prefer `shop.yaml` at the site root, mount it as `data/shop.yaml` (see skinhead-apparel-hugo). [`exampleSite/data/shop.yaml`](exampleSite/data/shop.yaml) documents every key. The defaults live in `hugo/layouts/_partials/shop/config.html`. Any text value can be a string or a map per language (`{fr: …, en: …}`).
+
+| Key | Used for |
+|---|---|
+| `site` | Name, url, domain and logo (emails, JSON-LD, legal pages). |
+| `company` | Seller: legalName, legalForm, director, address, vat, registration, email (contact form and order notifications) and phone. |
+| `hosting`, `social` | Legal notice; social links. |
+| `shop` | Currency, referencePrefix, storageKey, shipsTo, processingDays, deliveryDays, returnDays, returnShippingPaidBy, refundDays and paymentMethods. The simple `shippingCents` / `freeShippingFromCents` are used when there are no `shipping.methods`. |
+| `shipping` | `countries` (ISO codes) and `methods[]`: id, title, description, `price`, `freeFrom`, `perItem`, `countries` and `requiresAddress`. Prices are in currency units; the `*Cents` variants are also accepted. |
+| `checkout` | `requireTerms`, `requirePhone` and `notes`. |
+| `pages` | Slug per language for shop, cart, delivery, payment, thanks, notice, terms, privacy, cookies, returns and shipping. Set one to `false` to write that page yourself. |
+| `titles` | Page titles per language. |
+| `catalog` | `categories[]`, `collections[]` and `tags[]` (id, title, slug, url, description, image, parent), plus `collectionBase` and `tagBase`. |
+| `consent` | `version`, `maxAgeDays`, `cookieName` and `categories[]` (id, title, description). |
+| `legal` | lastUpdated, governingLaw, courts, consumerMediation, supervisoryAuthority, dataRetentionYears, `processors[]`, `cookies[]`, and `extra.<page>` (markdown added to a page). |
+| `endpoints` | `api` (`/api/shop`), `payments` (`/payments`) and `contact` (`/api/contact`). |
 
 ### Product front matter
 
-Any page with `sku` and `price` is a product, whatever its section or layout.
-
 ```yaml
-title: The Stool
-sku: the-stool              # same in every language (it is the catalog key)
-price: 59.90                # major units
-currency: EUR               # optional, default params.shop.currency
-images: [/img/stool-1.jpg, /img/stool-2.jpg]
-options:                    # optional; values may be translated, both languages are accepted
-  - name: Color
-    values: [Black, White]
-shopCategories: [furniture] # optional, used by shop/products.html
-shipping: 4.90              # optional, used with Rules.PerProductShipping
-disabled: false             # true = shown, not buyable (OutOfStock in JSON-LD)
-translationKey: product-the-stool
+title: Linen throw
+sku: throw                  # same in every language (catalog key)
+price: 89                   # currency units, taxes included
+compareAt: 110              # optional: struck-through price + "Sale" badge
+images: [/img/throw-1.jpg, /img/throw-2.jpg]
+options:                    # values may be translated; every language is accepted
+  - {name: Size, values: [Small, Large]}
+variants:                   # optional, per combination (unlisted options match all)
+  - {options: {Size: Large}, price: 99}
+  - {options: {Size: Small}, disabled: true}     # or stock: 0
+stock: 0                    # optional: 0 = sold out (no stock counting yet)
+shopCategories: [textile]
+shopCollections: [summer]
+shopTags: [gift]
+shipping: 2.5               # optional extra delivery cost per unit
+translationKey: product-throw
 ```
 
-Cart SKU sent by the browser: `<sku>|<option value>|…`, e.g. `the-stool|Black`.
+The cart SKU is `<sku>|<option value>|…`, for example `throw|Large`.
 
-Two plain pages per language: the cart (`translationKey: cart`) and the payment return page
-(`translationKey: order`; the checkout sends the shopper back to it in their language).
+### Pages and partials
 
-### Partials
+The module generates its pages in every language with a content adapter (`hugo/content/_content.gotmpl`). Their templates are in `hugo/layouts/shop/` (`shop`, `taxon`, `cart`, `delivery`, `payment`, `thanks`, `legal`). They fill the site's `main` block, so the site's `baseof.html` frames them. To change one, put a file at the same path in the site.
 
-| Call | Gives |
+| Partial | Gives |
 |---|---|
-| `partial "shop/head.html" .` in `<head>` | shop.css + product price meta tags |
-| `partial "shop/script.html" .` before `</body>` | shop.js (once per page) |
-| `partial "shop/products.html" (dict "category" "furniture" "limit" 8)` | product pages of the current language |
-| `partial "shop/price.html" .Params.price` | localized price text (`59,90 €` / `€59.90`) |
-| `partial "shop/gallery.html" .` | swipeable product images + thumbnails |
-| `partial "shop/add-to-cart.html" .` | options, quantity, add button |
-| `partial "shop/cart-link.html" .` | link to the cart with live item count |
-| `partial "shop/cart.html" (dict "continueURL" $shopURL)` | cart lines + go-payments checkout |
-| `partial "shop/order-status.html" .` | payment result, empties the cart when paid |
-| `partial "shop/contact-form.html" (dict "email" site.Params.email)` | contact form posting to `/api/contact` |
-| `partial "shop/schema-product.html" (dict "page" . "org" (dict "@id" "…#org"))` | JSON-LD Product+Offer dict to add to a `@graph` |
-| `partial "shop/page.html" "cartKey"` | the cart (or order) page in the current language |
+| `shop/head.html` in `<head>` | shop.css, product meta tags and robots for checkout pages. |
+| `shop/script.html` before `</body>` | The cookie banner and shop.js (include it once). |
+| `shop/page.html "cart"` / `shop/url.html "cart"` | A generated page, or its URL. Keys: shop, cart, delivery, payment, thanks, notice, terms, privacy, cookies, returns, shipping, `category:<id>`, `collection:<id>`, `tag:<id>`. It falls back to the translationKey. |
+| `shop/products.html (dict "category" "vases" "limit" 8)` | Product pages of the current language. Also accepts `collection`, `tag` and `exclude`. |
+| `shop/grid.html (dict "products" $ps "filters" true)` | Product cards, with filters and sorting. |
+| `shop/product-card.html`, `shop/price-tag.html`, `shop/price.html 29.9` | A card, a price with its sale price, a localized amount. |
+| `shop/product.html` | The whole product body (gallery, price, options, terms, related, JSON-LD). |
+| `shop/gallery.html`, `shop/add-to-cart.html`, `shop/breadcrumbs.html`, `shop/term-nav.html` | Product building blocks. |
+| `shop/cart-link.html` | Cart link with its counter. |
+| `shop/cart.html`, `shop/delivery.html`, `shop/payment.html`, `shop/order-status.html`, `shop/steps.html`, `shop/summary.html` | The checkout steps. |
+| `shop/footer-links.html`, `shop/cookie-settings.html`, `shop/social.html`, `shop/schema-org.html`, `shop/schema-product.html` | Footer and SEO. |
+| `shop/contact-form.html (dict "email" "…")` | The contact form. |
+| `shop/t.html (dict "v" $value)`, `shop/config.html` | Read a localized value; the merged configuration. |
 
-Look: `shop.css` is functional only. Restyle with the `--shop-*` CSS variables or the
-`.shop-*` classes in the site CSS; override any partial by putting a file at the same path
-(`layouts/_partials/shop/...`) in the site. Strings: `shop*` keys in `hugo/i18n`, overridable
-in the site's i18n files; add a file for a new language.
-
-### JavaScript
-
-`window.ShopCart` = `{ items(), add(item), save(items), clear(), count(), total() }`, and a
-`shop:cart` event on `document` after each change. Markup hooks: `data-shop-add`,
-`data-shop-count`, `data-shop-cart`, `data-shop-order`, `data-shop-gallery`, `data-shop-contact`.
+Look: `shop.css` is neutral. Theme it with the `--shop-*` variables (`--shop-accent`, `--shop-line`, `--shop-soft`, `--shop-radius`, …) or the `.shop-*` classes. To change a string, override its `shop*` / `consent*` key in the site's i18n file.
 
 ## 2. Go side
 
-`go.mod` of the site (local development):
+`go.mod` of the site:
 
 ```
 require (
@@ -106,7 +127,7 @@ require (
     github.com/CyrilGendarme/go-shop v0.0.0
 )
 replace (
-    github.com/CyrilGendarme/go-payments => ../../ProjetsIT/go-payments
+    github.com/CyrilGendarme/go-payments => ../../ProjetsIT/go-shop/go-payments
     github.com/CyrilGendarme/go-shop => ../../ProjetsIT/go-shop
 )
 ```
@@ -115,13 +136,11 @@ replace (
 
 ```go
 s, err := shop.New(shop.Config{
-    Name:      "My shop",
     Dir:       "public",
-    Languages: []string{"fr", "en"},                       // first = default
-    Rules:     catalog.Rules{Currency: "EUR", ShippingFlat: 490, FreeShippingFrom: 5000},
-    Contact:   contact.FromEnv("My shop", "contact@example.com"),
-    OnEvent: func(ctx context.Context, e payments.Event) error {
-        // paid / refunded / failed: mark the order, send mails… (must be idempotent)
+    Languages: []string{"fr", "en"},              // first = default
+    Contact:   contact.FromEnv("", ""),           // defaults to company.email
+    OnPaid: func(ctx context.Context, o *orders.Order) error {
+        // runs once per paid order, after the emails: supplier, stock, invoice…
         return nil
     },
 })
@@ -129,26 +148,44 @@ if err != nil { log.Fatal(err) }
 log.Fatal(shop.ListenAndServe(":8080", s.Handler))
 ```
 
-Or with no Go code at all: `go run github.com/CyrilGendarme/go-shop/cmd/shop-server -dir public -langs fr,en -name "My shop"`.
+You can also skip writing Go entirely: `go run github.com/CyrilGendarme/go-shop/cmd/shop-server -dir public -langs fr,en`.
 
-`s.Catalog.Reload()` re-reads catalog.json after a new Hugo build without restarting.
+| Route | |
+|---|---|
+| `POST /api/shop/quote` | `{lang, items, country, method}`: lines, delivery methods with their cost, and totals. |
+| `POST /api/shop/checkout` | Delivery form → draft order: `{reference, token, payment_sku, …}`. |
+| `GET /api/shop/orders/<ref>?token=` | The customer's order (thank-you page). |
+| `GET/POST /api/shop/admin/orders[/<ref>]` | With `Authorization: Bearer $SHOP_ADMIN_TOKEN`: list, read, and set a status (e.g. `shipped`). |
+| `/payments/…` | go-payments, priced from the stored order (`@order\|<ref>\|<token>`). |
+| `POST /api/contact` | The contact form. |
+| `/` | The static build: redirect to the browser's language, per-language 404, cache and security headers. |
 
 ### Environment
 
-| Variable | Used by |
+| Variable | |
 |---|---|
-| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` | go-payments (see its README); with none set, payments are off and the rest runs |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `CONTACT_TO` | contact form; without `SMTP_HOST` messages are only logged |
-| `ALLOWED_ORIGINS`, `ADDR` | cmd/shop-server |
+| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` | go-payments. With none set, payments are off and the rest still runs. |
+| `SMTP_HOST`, `SMTP_PORT` (587 STARTTLS, 465 TLS), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Order and contact emails. Without a host, emails are written to the log. |
+| `CONTACT_TO` | Overrides `company.email` for the contact form. |
+| `ORDERS_DIR` | Order files (default `orders`). Keep this folder private and back it up. |
+| `SHOP_ADMIN_TOKEN`, `ALLOWED_ORIGINS`, `ADDR` | Admin API, CORS for go-payments, listen address. |
 
 ## Tests
 
 ```
-go vet ./... && go test ./...
+go vet ./... && go test ./...                   # catalog, checkout flow, contact
+cd exampleSite && hugo && go run ../cmd/shop-server -dir public -langs fr,en
 ```
+
+## Not done yet
+
+* Real stock counting: `stock` only marks a product as sold out.
+* VAT per country: prices include taxes; there is no tax breakdown.
+* Discount codes.
+* An admin UI (the admin API is JSON).
+* A separate billing address on the delivery form (the API accepts `billing`).
 
 ## Sites using it
 
 * galleryminimalist.com (`Desktop\sites\galleryminimalist-hugo`), FR + EN.
-* Candidates: graphein-hugo (own `data/products.json` + `product:color:size` SKUs today),
-  skinhead-apparel-hugo, belgae-hugo.
+* To migrate: belgae-hugo (in progress), graphein-hugo, skinhead-apparel-hugo.

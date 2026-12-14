@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="{{ site.Language.Lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}</title>
+  {{ with .Description }}<meta name="description" content="{{ . }}">{{ end }}
+  <link rel="canonical" href="{{ .Permalink }}">
+  {{ range .AllTranslations }}<link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ .Permalink }}">{{ end }}
+  {{ partial "shop/head.html" . }}
+  {{ $css := resources.Get "css/site.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ $css.RelPermalink }}">
+  <script type="application/ld+json">{{ dict "@context" "https://schema.org" "@graph" (slice (partial "shop/schema-org.html" .)) | jsonify | safeJS }}</script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="site-logo" href="{{ site.Home.RelPermalink }}">{{ site.Title }}</a>
+    <nav class="site-nav">
+      {{ with partial "shop/page.html" "shop" }}<a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}
+      {{ range slice "home" "textile" }}{{ with partial "shop/page.html" (printf "category:%s" .) }}<a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}{{ end }}
+      {{ with partial "shop/page.html" "collection:summer" }}<a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}
+    </nav>
+    <div class="site-tools">
+      {{ partial "shop/cart-link.html" . }}
+      {{ range .Translations }}<a href="{{ .RelPermalink }}" hreflang="{{ .Language.Lang }}">{{ .Language.Lang | upper }}</a>{{ end }}
+    </div>
+  </header>
+  <main>{{ block "main" . }}{{ end }}</main>
+  <footer class="site-footer">
+    {{ partial "shop/footer-links.html" . }}
+    <p>{{ range partial "shop/social.html" . }}<a href="{{ .url }}" rel="noopener">{{ .name | title }}</a> {{ end }}</p>
+    <p><small>© {{ now.Year }} {{ site.Title }}</small></p>
+  </footer>
+  <script type="text/plain" data-consent="analytics">console.log("analytics would load here (consent given)")</script>
+  {{ partial "shop/script.html" . }}
+</body>
+</html>

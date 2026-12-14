@@ -1,0 +1,3 @@
+{{- /* URL of a go-shop page in the current language: (partial "shop/url.html" "cart"). Empty if disabled. */ -}}
+{{- $p := partial "shop/page.html" . -}}
+{{- return (cond (ne $p nil) (($p).RelPermalink) "") -}}

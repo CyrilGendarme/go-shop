@@ -1,0 +1,4 @@
+{{- $a := (.company | default dict).address | default dict -}}
+{{- $parts := slice }}{{ range slice $a.street (printf "%v %v" ($a.postalCode | default "") ($a.city | default "")) $a.country }}{{ with strings.TrimSpace . }}{{ $parts = $parts | append . }}{{ end }}{{ end -}}
+{{- if $parts }}{{ return delimit $parts ", " }}{{ end -}}
+{{- return (partial "shop/v.html" (dict "k" "company.address")) -}}

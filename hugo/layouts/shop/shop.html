@@ -1,0 +1,8 @@
+{{ define "main" }}
+<div class="shop-page shop-index">
+  <h1 class="shop-page__title">{{ .Title }}</h1>
+  {{ .Content }}
+  {{ partial "shop/term-nav.html" (dict "kind" "category") }}
+  {{ partial "shop/grid.html" (dict "filters" true) }}
+</div>
+{{ end }}

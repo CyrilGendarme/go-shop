@@ -6,16 +6,16 @@ package contact
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"net/mail"
-	"net/smtp"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	shopmail "github.com/CyrilGendarme/go-shop/mail"
 )
 
 // Config for Handler. Zero SMTPHost means messages are only logged.
@@ -133,12 +133,12 @@ func Handler(cfg Config) http.Handler {
 }
 
 func sendSMTP(cfg Config, logger *log.Logger, m Message) error {
-	if cfg.SMTPHost == "" {
-		logger.Printf("contact (SMTP not configured) from %s <%s> [%s]: %s", m.Name, m.Email, m.Lang, m.Text)
-		return nil
-	}
-	body := fmt.Sprintf("From: %s <%s>\r\nTo: %s\r\nReply-To: %s <%s>\r\nSubject: [%s] Contact (%s)\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n%s\r\n\r\n-- \r\n%s <%s>\r\n",
-		cfg.SiteName, cfg.From, cfg.To, m.Name, m.Email, cfg.SiteName, m.Lang, m.Text, m.Name, m.Email)
-	auth := smtp.PlainAuth("", cfg.SMTPUser, cfg.SMTPPass, cfg.SMTPHost)
-	return smtp.SendMail(cfg.SMTPHost+":"+cfg.SMTPPort, auth, cfg.From, []string{cfg.To}, []byte(body))
+	mailer := shopmail.New(shopmail.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Pass: cfg.SMTPPass,
+		From: cfg.From, FromName: cfg.SiteName, Logger: logger})
+	return mailer.Send(shopmail.Message{
+		To:      []string{cfg.To},
+		ReplyTo: m.Name + " <" + m.Email + ">",
+		Subject: "[" + cfg.SiteName + "] Contact (" + m.Lang + ") " + m.Name,
+		Body:    m.Text + "\n\n-- \n" + m.Name + " <" + m.Email + ">\n",
+	})
 }

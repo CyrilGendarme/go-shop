@@ -1,0 +1,7 @@
+{{- /* Links to the categories / collections / tags of a product: (partial "shop/terms-of.html" (dict "page" . "kind" "tag")). */ -}}
+{{- $key := dict "category" "shopCategories" "collection" "shopCollections" "tag" "shopTags" -}}
+{{- $out := slice -}}
+{{- range index .page.Params (index $key .kind) | default slice -}}
+  {{- with partial "shop/page.html" (printf "%s:%s" $.kind .) }}{{ $out = $out | append . }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

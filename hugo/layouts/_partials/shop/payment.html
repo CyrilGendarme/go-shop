@@ -1,0 +1,33 @@
+{{- /* Payment step: recap, terms, then the go-payments buttons (Stripe, PayPal).
+       shop.js creates the order (/api/shop/checkout) and hands its reference to go-payments. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+<div class="shop-two" data-shop-payment data-api="{{ $c.endpoints.api }}" data-delivery-url="{{ partial "shop/url.html" "delivery" }}" data-cart-url="{{ partial "shop/url.html" "cart" }}">
+  <div>
+    <section class="shop-recap">
+      <h2>{{ i18n "shopDeliverTo" }}</h2>
+      <p data-recap-address></p>
+      <p><strong data-recap-method></strong></p>
+      <p><a class="shop-link" href="{{ partial "shop/url.html" "delivery" }}">{{ i18n "shopEdit" }}</a></p>
+    </section>
+    <form class="shop-form" data-confirm>
+      {{- if $c.checkout.requireTerms }}
+      <p><label class="shop-check"><input type="checkbox" name="accept_terms" required>
+        <span>{{ i18n "shopAcceptTerms" | safeHTML }} {{ with partial "shop/page.html" "terms" }}<a href="{{ .RelPermalink }}" target="_blank">{{ .Title }}</a>{{ end }}{{ with partial "shop/page.html" "returns" }}, <a href="{{ .RelPermalink }}" target="_blank">{{ .Title | lower }}</a>{{ end }}.</span></label></p>
+      {{- end }}
+      <p class="shop-error" data-error role="alert" hidden></p>
+      <p class="shop-actions"><button class="shop-button" type="submit">{{ i18n "shopConfirmOrder" }}</button></p>
+    </form>
+    <div data-pay hidden>
+      <p class="shop-note">{{ i18n "shopOrderRef" }} <strong data-ref></strong></p>
+      {{ partial "payments-checkout.html" (dict
+          "endpoint" $c.endpoints.payments
+          "returnURL" (partial "shop/url.html" "thanks" | default "/")
+          "items" (slice)
+          "buttonLabel" (i18n "shopPayNow")
+          "emailLabel" (i18n "shopEmailReceipt")
+          "orLabel" (i18n "shopOrPayByCard")
+          "totalLabel" (i18n "shopTotal")) }}
+    </div>
+  </div>
+  {{ partial "shop/summary.html" . }}
+</div>

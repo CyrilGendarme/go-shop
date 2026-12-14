@@ -1,0 +1,13 @@
+{{ define "main" }}
+{{- $kind := .Params.shopTermKind }}{{ $id := .Params.shopTermID -}}
+<div class="shop-page shop-term shop-term--{{ $kind }}">
+  {{ partial "shop/breadcrumbs.html" . }}
+  <header class="shop-term__head">
+    {{ with .Params.image }}<img class="shop-term__image" src="{{ . }}" alt="" width="1200" height="400">{{ end }}
+    <h1 class="shop-page__title">{{ .Title }}</h1>
+    {{ with .Params.description }}<div class="shop-term__description">{{ . | markdownify }}</div>{{ end }}
+  </header>
+  {{ if eq $kind "category" }}{{ partial "shop/term-nav.html" (dict "kind" "category" "parent" $id) }}{{ end }}
+  {{ partial "shop/grid.html" (dict "products" (partial "shop/products.html" (dict $kind $id)) "filters" true) }}
+</div>
+{{ end }}

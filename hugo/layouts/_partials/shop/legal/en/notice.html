@@ -1,0 +1,19 @@
+{{- $c := .c }}{{ $co := $c.company | default dict }}{{ $h := $c.hosting | default dict -}}
+{{- $name := partial "shop/t.html" (dict "v" $c.site.name) -}}
+<h2>Publisher</h2>
+<p>The website {{ $c.site.domain | default (urls.Parse site.BaseURL).Host }} ({{ $name }}) is published by
+{{ partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") }}{{ with $co.legalForm }} ({{ partial "shop/t.html" (dict "v" .) }}){{ end }},
+{{ partial "shop/legal/address.html" $c }}.</p>
+<ul>
+  <li>VAT number: {{ partial "shop/v.html" (dict "v" $co.vat "k" "company.vat") }}</li>
+  {{- with $co.registration }}<li>Company registration: {{ . }}</li>{{ end }}
+  <li>Email: {{ with $co.email }}<a href="mailto:{{ . }}">{{ . }}</a>{{ else }}{{ partial "shop/v.html" (dict "k" "company.email") }}{{ end }}</li>
+  {{- with $co.phone }}<li>Phone: {{ . }}</li>{{ end }}
+  <li>Publication manager: {{ partial "shop/v.html" (dict "v" ($co.director | default $co.legalName) "k" "company.director") }}</li>
+</ul>
+<h2>Hosting</h2>
+<p>{{ partial "shop/v.html" (dict "v" $h.name "k" "hosting.name") }}{{ with $h.address }}, {{ . }}{{ end }}{{ with $h.website }}, <a href="{{ . }}" rel="noopener">{{ . }}</a>{{ end }}.</p>
+<h2>Intellectual property</h2>
+<p>The designs, photographs, logos and texts of this website belong to {{ $name }} or to their authors. They may not be copied or reused without written permission.</p>
+<h2>See also</h2>
+<ul>{{ range slice "terms" "returns" "shipping" "privacy" "cookies" }}{{ with partial "shop/legal/link.html" . }}<li>{{ . }}</li>{{ end }}{{ end }}</ul>

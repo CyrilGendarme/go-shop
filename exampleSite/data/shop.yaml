@@ -1,0 +1,123 @@
+# shop.yaml — every setting shared by go-shop pages (Hugo) and the Go server.
+# Text values can be a plain string or one value per language: {fr: …, en: …}.
+# Empty values needed by the legal pages show as "[to fill: key]" and a build warning.
+
+site:
+  name: "Atelier Exemple"
+  url: "https://www.example.com"
+  domain: "example.com"
+  logo: "/images/p1-1.svg"
+
+company:                     # seller and publisher (legal notice, terms, privacy, emails)
+  legalName: "Atelier Exemple SRL"
+  legalForm: {fr: "société à responsabilité limitée", en: "private limited company"}
+  director: "Jeanne Exemple"
+  address: {street: "Rue de l'Exemple 1", postalCode: "1000", city: "Bruxelles", country: "Belgique"}
+  vat: "BE0123456789"
+  registration: "BCE 0123.456.789"
+  email: "hello@example.com"  # public address: contact form, order notifications, reply-to
+  phone: ""
+
+hosting:
+  name: "Example Hosting"
+  address: "1 Server Street, 1000 Brussels"
+  website: "https://hosting.example"
+
+social:                      # name: url (empty = hidden)
+  instagram: "https://instagram.com/example"
+  facebook: ""
+
+shop:
+  currency: "EUR"
+  referencePrefix: "AE"      # order numbers AE-20261214-8F3A2C
+  storageKey: "ae-cart-v1"   # browser storage key (one per site)
+  shipsTo: {fr: "en Belgique, en France, aux Pays-Bas et au Luxembourg", en: "Belgium, France, the Netherlands and Luxembourg"}
+  processingDays: {fr: "1 à 3 jours ouvrés", en: "1 to 3 working days"}
+  deliveryDays: {fr: "2 à 5 jours ouvrés après expédition", en: "2 to 5 working days after dispatch"}
+  returnDays: 14
+  returnShippingPaidBy: "customer"   # customer | seller
+  refundDays: 14
+  paymentMethods: ["Visa / Mastercard", "Bancontact", "Apple Pay", "Google Pay", "PayPal"]
+
+shipping:
+  countries: [BE, FR, NL, LU]
+  methods:                   # prices in the shop currency
+    - id: standard
+      title: {fr: "Livraison à domicile", en: "Home delivery"}
+      description: {fr: "bpost, 2 à 3 jours", en: "bpost, 2 to 3 days"}
+      price: 4.90
+      freeFrom: 60           # free from this cart total (0 = never)
+      perItem: 0             # added per extra item
+    - id: express
+      title: {fr: "Express", en: "Express"}
+      description: {fr: "Livré le lendemain", en: "Next-day delivery"}
+      price: 9.90
+      countries: [BE]
+    - id: pickup
+      title: {fr: "Retrait à l'atelier", en: "Pick up at the workshop"}
+      description: {fr: "Bruxelles, du mardi au samedi", en: "Brussels, Tuesday to Saturday"}
+      price: 0
+      countries: [BE]
+      requiresAddress: false
+
+checkout:
+  requireTerms: true
+  requirePhone: false
+  notes: true
+
+pages:                       # slug per language, or false to disable (write your own page)
+  shop: {fr: boutique, en: shop}
+  # cart: {fr: panier, en: cart}   (all defaults in the module: hugo/layouts/_partials/shop/config.html)
+
+catalog:
+  categories:
+    - id: home
+      title: {fr: "Maison", en: "Home"}
+      slug: {fr: maison, en: home}
+      description: {fr: "Objets pour la maison.", en: "Objects for the home."}
+      image: /images/p1-1.svg
+    - id: vases
+      parent: home
+      title: {fr: "Vases", en: "Vases"}
+      image: /images/p2-1.svg
+    - id: textile
+      title: {fr: "Textile", en: "Textile"}
+      image: /images/p3-2.svg
+  collections:
+    - id: summer
+      title: {fr: "Été 2026", en: "Summer 2026"}
+      slug: {fr: ete-2026, en: summer-2026}
+  tags:
+    - id: handmade
+      title: {fr: "Fait main", en: "Handmade"}
+    - id: gift
+      title: {fr: "Idée cadeau", en: "Gift idea"}
+
+consent:
+  version: 1                 # raise it to ask everybody again
+  maxAgeDays: 182
+  categories:                # empty = simple notice, only necessary storage (like makero.fr)
+    - id: analytics
+      title: {fr: "Mesure d'audience", en: "Audience measurement"}
+      description: {fr: "Statistiques anonymes de visite.", en: "Anonymous visit statistics."}
+
+legal:
+  lastUpdated: "2026-12-14"
+  governingLaw: {fr: "le droit belge", en: "Belgian law"}
+  courts: {fr: "les tribunaux de Bruxelles", en: "the courts of Brussels"}
+  consumerMediation: "Service de Médiation pour le Consommateur, North Gate II, Boulevard du Roi Albert II 8, 1000 Bruxelles, www.mediationconsommateur.be"
+  supervisoryAuthority: "Autorité de protection des données, Rue de la Presse 35, 1000 Bruxelles, www.autoriteprotectiondonnees.be"
+  dataRetentionYears: 7
+  processors:
+    - name: "Stripe Payments Europe Ltd."
+      purpose: {fr: "paiements par carte, Bancontact, Apple Pay et Google Pay", en: "card, Bancontact, Apple Pay and Google Pay payments"}
+      privacy: "https://stripe.com/privacy"
+    - name: "PayPal (Europe) S.à r.l. et Cie, S.C.A."
+      purpose: {fr: "paiements PayPal", en: "PayPal payments"}
+      privacy: "https://www.paypal.com/privacy"
+  cookies:
+    - name: "Stripe (__stripe_mid, __stripe_sid)"
+      purpose: {fr: "prévention de la fraude pendant le paiement par carte", en: "fraud prevention during card payment"}
+      duration: {fr: "1 an / 30 minutes", en: "1 year / 30 minutes"}
+      type: {fr: "strictement nécessaire", en: "strictly necessary"}
+  extra: {}                  # markdown appended to a legal page: {terms: {fr: "…", en: "…"}}

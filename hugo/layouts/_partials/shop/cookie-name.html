@@ -1,0 +1,2 @@
+{{- $c := . -}}
+{{- return ($c.consent.cookieName | default (printf "%s-consent" (replace ($c.shop.storageKey | default "shop") "-cart-v1" ""))) -}}

@@ -1,11 +1,10 @@
-// Package catalog loads the price list that the Hugo side of go-shop writes
-// (one catalog.json per language, see hugo/layouts/home.catalog.json) and turns it
-// into a go-payments Pricer.
+// Package catalog loads what the Hugo side of go-shop writes in every language
+// (public/<lang>/catalog.json, see hugo/layouts/home.catalog.json): products with
+// their prices, options and variants, the shipping methods and the shop details
+// from shop.yaml. It is the only price list the server trusts.
 //
-// SKUs sent by the browser are "<product>|<option value>|<option value>…": the
-// product key is the product's front matter `sku`, the options are checked against
-// the values declared in any language (so a French "Noir" and an English "Black"
-// are both accepted).
+// Cart SKUs are "<product sku>|<option value>|<option value>…". Option values
+// are accepted in any language of the site ("Noir" and "Black").
 package catalog
 
 import (
@@ -31,138 +30,87 @@ type Option struct {
 	Values []string `json:"values"`
 }
 
-// Product is one entry of catalog.json.
-type Product struct {
-	Name       string   `json:"name"`
-	PriceCents int64    `json:"price_cents"`
-	Currency   string   `json:"currency"`
-	URL        string   `json:"url"`
-	Options    []Option `json:"options"`
-	Shipping   int64    `json:"shipping_cents,omitempty"`
-	Disabled   bool     `json:"disabled,omitempty"`
+// Variant overrides price or availability for a combination of option values.
+// Options not listed match any value.
+type Variant struct {
+	Options    map[string]string `json:"options"`
+	PriceCents *int64            `json:"price_cents,omitempty"`
+	Disabled   bool              `json:"disabled,omitempty"`
+	Image      string            `json:"image,omitempty"`
 }
 
-// File is the JSON document written by Hugo.
+// Product is one entry of catalog.json.
+type Product struct {
+	Name           string    `json:"name"`
+	PriceCents     int64     `json:"price_cents"`
+	CompareAtCents int64     `json:"compare_at_cents,omitempty"`
+	Currency       string    `json:"currency"`
+	URL            string    `json:"url"`
+	Image          string    `json:"image,omitempty"`
+	Options        []Option  `json:"options"`
+	Variants       []Variant `json:"variants,omitempty"`
+	Shipping       int64     `json:"shipping_cents,omitempty"` // extra shipping per unit
+	Disabled       bool      `json:"disabled,omitempty"`
+}
+
+// Method is a delivery method from shop.yaml.
+type Method struct {
+	ID              string   `json:"id"`
+	Title           string   `json:"title"`
+	Description     string   `json:"description,omitempty"`
+	PriceCents      int64    `json:"price_cents"`
+	FreeFromCents   int64    `json:"free_from_cents,omitempty"` // 0 = never free
+	PerItemCents    int64    `json:"per_item_cents,omitempty"`  // added per unit after the first
+	Countries       []string `json:"countries,omitempty"`       // empty = every shipping country
+	RequiresAddress bool     `json:"requires_address"`
+}
+
+// Shipping settings.
+type Shipping struct {
+	Countries []string `json:"countries"` // ISO codes the shop ships to
+	Methods   []Method `json:"methods"`
+}
+
+// Info is the shop identity, used in emails and payment descriptions.
+type Info struct {
+	Name            string `json:"name"`
+	URL             string `json:"url"`
+	Email           string `json:"email"`
+	LegalName       string `json:"legal_name,omitempty"`
+	ReferencePrefix string `json:"reference_prefix,omitempty"`
+}
+
+// CheckoutRules are the checkout settings of shop.yaml.
+type CheckoutRules struct {
+	RequireTerms bool `json:"require_terms"`
+	RequirePhone bool `json:"require_phone"`
+}
+
+// File is the JSON document written by Hugo for one language.
 type File struct {
 	Language string             `json:"language"`
 	Currency string             `json:"currency"`
+	Shop     Info               `json:"shop"`
+	Shipping Shipping           `json:"shipping"`
+	Pages    map[string]string  `json:"pages"` // cart, delivery, payment, thanks… → absolute URL
+	Checkout CheckoutRules      `json:"checkout"`
 	Products map[string]Product `json:"products"`
 }
 
-// Rules are optional order-level settings applied by Pricer.
+// Rules are order-level limits (and the legacy flat shipping of Pricer).
 type Rules struct {
-	Currency           string // default "EUR"
+	Currency           string // default: catalog currency, else "EUR"
 	Description        string // shown by the provider, e.g. the shop name
 	MaxLines           int    // default 50
 	MaxQuantity        int64  // per line, default 99
-	ShippingFlat       int64  // minor units added when the item total is below FreeShippingFrom
-	FreeShippingFrom   int64  // minor units; 0 = shipping always charged (if ShippingFlat > 0)
-	PerProductShipping bool   // add Product.Shipping × quantity instead of ShippingFlat
+	ShippingFlat       int64  // Pricer only: minor units added below FreeShippingFrom
+	FreeShippingFrom   int64  // Pricer only
+	PerProductShipping bool   // Pricer only
 }
 
-// Catalog is safe for concurrent use; Reload swaps it atomically.
-type Catalog struct {
-	mu       sync.RWMutex
-	products map[string]Product
-	values   map[string][]map[string]bool
-	dir      string
-	langs    []string
-}
-
-// Load reads <dir>/<lang>/catalog.json for each language. The first language
-// gives the product names shown to the payment provider.
-func Load(dir string, langs ...string) (*Catalog, error) {
-	c := &Catalog{dir: dir, langs: langs}
-	return c, c.Reload()
-}
-
-// Reload re-reads the files (call it after a new Hugo build).
-func (c *Catalog) Reload() error {
-	products := map[string]Product{}
-	values := map[string][]map[string]bool{}
-	if len(c.langs) == 0 {
-		c.langs = []string{""}
-	}
-	for _, lang := range c.langs {
-		b, err := os.ReadFile(filepath.Join(c.dir, lang, "catalog.json"))
-		if err != nil {
-			return err
-		}
-		var f File
-		if err := json.Unmarshal(b, &f); err != nil {
-			return fmt.Errorf("%s: %w", lang, err)
-		}
-		for sku, p := range f.Products {
-			if _, ok := products[sku]; !ok {
-				products[sku] = p
-			}
-			for i, o := range p.Options {
-				for len(values[sku]) <= i {
-					values[sku] = append(values[sku], map[string]bool{})
-				}
-				for _, v := range o.Values {
-					values[sku][i][v] = true
-				}
-			}
-		}
-	}
-	if len(products) == 0 {
-		return errors.New("catalog: no products")
-	}
-	c.mu.Lock()
-	c.products, c.values = products, values
-	c.mu.Unlock()
-	return nil
-}
-
-// Len returns the number of products.
-func (c *Catalog) Len() int {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return len(c.products)
-}
-
-// Product returns a product by key.
-func (c *Catalog) Product(key string) (Product, bool) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	p, ok := c.products[key]
-	return p, ok
-}
-
-// Line validates one cart SKU and returns the priced line.
-func (c *Catalog) Line(sku string, qty int64, maxQty int64) (payments.LineItem, Product, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	parts := strings.Split(sku, Sep)
-	p, ok := c.products[parts[0]]
-	if !ok || p.Disabled {
-		return payments.LineItem{}, p, fmt.Errorf("%w: unknown product %q", payments.ErrInvalidOrder, parts[0])
-	}
-	if qty < 1 || qty > maxQty {
-		return payments.LineItem{}, p, fmt.Errorf("%w: bad quantity for %q", payments.ErrInvalidOrder, parts[0])
-	}
-	opts := parts[1:]
-	allowed := c.values[parts[0]]
-	if len(opts) != len(allowed) {
-		return payments.LineItem{}, p, fmt.Errorf("%w: %q needs %d option(s)", payments.ErrInvalidOrder, parts[0], len(allowed))
-	}
-	for i, v := range opts {
-		if !allowed[i][v] {
-			return payments.LineItem{}, p, fmt.Errorf("%w: option %q not available for %q", payments.ErrInvalidOrder, v, parts[0])
-		}
-	}
-	name := p.Name
-	if len(opts) > 0 {
-		name += " (" + strings.Join(opts, " / ") + ")"
-	}
-	return payments.LineItem{SKU: sku, Name: name, Quantity: qty, UnitAmount: p.PriceCents}, p, nil
-}
-
-// Pricer prices carts from the catalog; the browser only ever sends SKUs and quantities.
-func (c *Catalog) Pricer(r Rules) payments.Pricer {
+func (r Rules) withDefaults(c *Catalog) Rules {
 	if r.Currency == "" {
-		r.Currency = "EUR"
+		r.Currency = c.Currency()
 	}
 	if r.MaxLines == 0 {
 		r.MaxLines = 50
@@ -170,22 +118,339 @@ func (c *Catalog) Pricer(r Rules) payments.Pricer {
 	if r.MaxQuantity == 0 {
 		r.MaxQuantity = 99
 	}
+	return r
+}
+
+// Catalog is safe for concurrent use; Reload swaps it atomically.
+type Catalog struct {
+	mu    sync.RWMutex
+	files map[string]File
+	dir   string
+	langs []string
+}
+
+// Load reads <dir>/<lang>/catalog.json for each language (the first is the default).
+func Load(dir string, langs ...string) (*Catalog, error) {
+	if len(langs) == 0 {
+		langs = []string{""}
+	}
+	c := &Catalog{dir: dir, langs: langs}
+	return c, c.Reload()
+}
+
+// Reload re-reads the files (call it after a new Hugo build).
+func (c *Catalog) Reload() error {
+	files := map[string]File{}
+	n := 0
+	for _, lang := range c.langs {
+		b, err := os.ReadFile(filepath.Join(c.dir, lang, "catalog.json"))
+		if err != nil {
+			return err
+		}
+		var f File
+		if err := json.Unmarshal(b, &f); err != nil {
+			return fmt.Errorf("catalog %s: %w", lang, err)
+		}
+		files[lang] = f
+		n += len(f.Products)
+	}
+	if n == 0 {
+		return errors.New("catalog: no products")
+	}
+	c.mu.Lock()
+	c.files = files
+	c.mu.Unlock()
+	return nil
+}
+
+// Languages returns the loaded languages, default first.
+func (c *Catalog) Languages() []string { return c.langs }
+
+// File returns the catalog of one language (the default one for an unknown lang).
+func (c *Catalog) File(lang string) File {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if f, ok := c.files[lang]; ok {
+		return f
+	}
+	return c.files[c.langs[0]]
+}
+
+// Lang returns lang if the site has it, else the default language.
+func (c *Catalog) Lang(lang string) string {
+	for _, l := range c.langs {
+		if l == lang {
+			return l
+		}
+	}
+	return c.langs[0]
+}
+
+// Currency of the default language catalog ("EUR" if unset).
+func (c *Catalog) Currency() string {
+	if cur := c.File("").Currency; cur != "" {
+		return strings.ToUpper(cur)
+	}
+	return "EUR"
+}
+
+// Info of the shop.
+func (c *Catalog) Info() Info { return c.File("").Shop }
+
+// Len returns the number of products (default language).
+func (c *Catalog) Len() int { return len(c.File("").Products) }
+
+// Product returns a product by key in the default language (any language as fallback).
+func (c *Catalog) Product(key string) (Product, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	for _, l := range c.langs {
+		if p, ok := c.files[l].Products[key]; ok {
+			return p, true
+		}
+	}
+	return Product{}, false
+}
+
+// Item is a validated, priced cart line.
+type Item struct {
+	SKU       string
+	Key       string // product sku
+	Name      string // product name in the requested language
+	Options   []string
+	Quantity  int64
+	UnitCents int64
+	Product   Product
+	Image     string
+}
+
+func invalid(format string, a ...any) error {
+	return fmt.Errorf("%w: "+format, append([]any{payments.ErrInvalidOrder}, a...)...)
+}
+
+// Item validates one cart SKU. lang chooses the language of the name; option
+// values are accepted in any language.
+func (c *Catalog) Item(lang, sku string, qty, maxQty int64) (Item, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	parts := strings.Split(sku, Sep)
+	key, opts := parts[0], parts[1:]
+	if qty < 1 || qty > maxQty {
+		return Item{}, invalid("bad quantity for %q", key)
+	}
+	order := []string{c.Lang(lang)}
+	for _, l := range c.langs {
+		if l != order[0] {
+			order = append(order, l)
+		}
+	}
+	var lastErr error = invalid("unknown product %q", key)
+	for _, l := range order {
+		p, ok := c.files[l].Products[key]
+		if !ok {
+			continue
+		}
+		if p.Disabled {
+			return Item{}, invalid("%q is not available", key)
+		}
+		if len(opts) != len(p.Options) {
+			lastErr = invalid("%q needs %d option(s)", key, len(p.Options))
+			continue
+		}
+		match := true
+		for i, v := range opts {
+			if !contains(p.Options[i].Values, v) {
+				match = false
+				break
+			}
+		}
+		if !match {
+			lastErr = invalid("option not available for %q", key)
+			continue
+		}
+		it := Item{SKU: sku, Key: key, Name: p.Name, Options: opts, Quantity: qty, UnitCents: p.PriceCents, Product: p, Image: p.Image}
+		for _, v := range p.Variants {
+			if !v.matches(p.Options, opts) {
+				continue
+			}
+			if v.Disabled {
+				return Item{}, invalid("%q (%s) is not available", key, strings.Join(opts, " / "))
+			}
+			if v.PriceCents != nil {
+				it.UnitCents = *v.PriceCents
+			}
+			if v.Image != "" {
+				it.Image = v.Image
+			}
+			break
+		}
+		// Name in the requested language, if the product exists there.
+		if l != order[0] {
+			if lp, ok := c.files[order[0]].Products[key]; ok {
+				it.Name, it.Product.URL = lp.Name, lp.URL
+				it.Options = translate(p.Options, lp.Options, opts)
+			}
+		}
+		return it, nil
+	}
+	return Item{}, lastErr
+}
+
+func (v Variant) matches(options []Option, values []string) bool {
+	for i, o := range options {
+		if want, ok := v.Options[o.Name]; ok && want != values[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func translate(from, to []Option, values []string) []string {
+	out := append([]string(nil), values...)
+	for i, v := range values {
+		if i >= len(from) || i >= len(to) {
+			continue
+		}
+		for j, fv := range from[i].Values {
+			if fv == v && j < len(to[i].Values) {
+				out[i] = to[i].Values[j]
+			}
+		}
+	}
+	return out
+}
+
+func contains(list []string, v string) bool {
+	for _, s := range list {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
+// Line validates one cart SKU and returns a go-payments line (default language).
+func (c *Catalog) Line(sku string, qty int64, maxQty int64) (payments.LineItem, Product, error) {
+	it, err := c.Item("", sku, qty, maxQty)
+	if err != nil {
+		return payments.LineItem{}, it.Product, err
+	}
+	return it.LineItem(), it.Product, nil
+}
+
+// LineItem converts to a go-payments line.
+func (it Item) LineItem() payments.LineItem {
+	name := it.Name
+	if len(it.Options) > 0 {
+		name += " (" + strings.Join(it.Options, " / ") + ")"
+	}
+	return payments.LineItem{SKU: it.SKU, Name: name, Quantity: it.Quantity, UnitAmount: it.UnitCents}
+}
+
+// Methods returns the delivery methods available for a country (all when country is "").
+func (c *Catalog) Methods(lang, country string) []Method {
+	f := c.File(lang)
+	var out []Method
+	for _, m := range f.Shipping.Methods {
+		if country == "" || len(m.Countries) == 0 && (len(f.Shipping.Countries) == 0 || containsFold(f.Shipping.Countries, country)) || containsFold(m.Countries, country) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func containsFold(list []string, v string) bool {
+	for _, s := range list {
+		if strings.EqualFold(s, v) {
+			return true
+		}
+	}
+	return false
+}
+
+// ShippingCost prices a method for an item total and unit count.
+func (m Method) ShippingCost(itemTotal, units int64) int64 {
+	if m.FreeFromCents > 0 && itemTotal >= m.FreeFromCents {
+		return 0
+	}
+	cost := m.PriceCents
+	if units > 1 {
+		cost += m.PerItemCents * (units - 1)
+	}
+	return cost
+}
+
+// Quote is a fully priced cart with delivery.
+type Quote struct {
+	Lang          string
+	Currency      string
+	Items         []Item
+	Method        Method
+	SubtotalCents int64
+	ShippingCents int64
+	TotalCents    int64
+}
+
+// Quote prices items and the delivery method for a country.
+// methodID may be empty when the shop has no shipping methods.
+func (c *Catalog) Quote(lang string, items []payments.CartItem, country, methodID string, r Rules) (Quote, error) {
+	r = r.withDefaults(c)
+	lang = c.Lang(lang)
+	q := Quote{Lang: lang, Currency: r.Currency}
+	if len(items) == 0 || len(items) > r.MaxLines {
+		return q, invalid("empty or too large cart")
+	}
+	var units, extra int64
+	for _, ci := range items {
+		it, err := c.Item(lang, ci.SKU, ci.Quantity, r.MaxQuantity)
+		if err != nil {
+			return q, err
+		}
+		if it.Product.Currency != "" && !strings.EqualFold(it.Product.Currency, r.Currency) {
+			return q, invalid("%q is priced in %s", ci.SKU, it.Product.Currency)
+		}
+		q.Items = append(q.Items, it)
+		q.SubtotalCents += it.UnitCents * it.Quantity
+		units += it.Quantity
+		extra += it.Product.Shipping * it.Quantity
+	}
+	if methods := c.File(lang).Shipping.Methods; len(methods) > 0 {
+		var found bool
+		for _, m := range c.Methods(lang, country) {
+			if m.ID == methodID {
+				q.Method, found = m, true
+			}
+		}
+		if !found {
+			return q, invalid("delivery method %q is not available for %q", methodID, country)
+		}
+		q.ShippingCents = q.Method.ShippingCost(q.SubtotalCents, units) + extra
+	}
+	q.TotalCents = q.SubtotalCents + q.ShippingCents
+	return q, nil
+}
+
+// Pricer prices plain carts (no delivery step) from the catalog, with the
+// optional flat shipping of Rules. Shops with a delivery step use shop.New,
+// which prices stored orders instead.
+func (c *Catalog) Pricer(r Rules) payments.Pricer {
 	return payments.PricerFunc(func(_ context.Context, _ *http.Request, cart payments.Cart) (payments.Order, error) {
+		r := r.withDefaults(c)
 		o := payments.Order{Currency: r.Currency, Description: r.Description, Email: cart.Email}
 		if len(cart.Items) == 0 || len(cart.Items) > r.MaxLines {
-			return o, fmt.Errorf("%w: empty or too large cart", payments.ErrInvalidOrder)
+			return o, invalid("empty or too large cart")
 		}
 		var perProduct int64
-		for _, it := range cart.Items {
-			line, p, err := c.Line(it.SKU, it.Quantity, r.MaxQuantity)
+		for _, ci := range cart.Items {
+			it, err := c.Item("", ci.SKU, ci.Quantity, r.MaxQuantity)
 			if err != nil {
 				return o, err
 			}
-			if p.Currency != "" && !strings.EqualFold(p.Currency, r.Currency) {
-				return o, fmt.Errorf("%w: %q is priced in %s", payments.ErrInvalidOrder, it.SKU, p.Currency)
+			if it.Product.Currency != "" && !strings.EqualFold(it.Product.Currency, r.Currency) {
+				return o, invalid("%q is priced in %s", ci.SKU, it.Product.Currency)
 			}
-			perProduct += p.Shipping * it.Quantity
-			o.Items = append(o.Items, line)
+			perProduct += it.Product.Shipping * ci.Quantity
+			o.Items = append(o.Items, it.LineItem())
 		}
 		switch {
 		case r.PerProductShipping:

@@ -1,4 +1,4 @@
-<form class="shop-contact" method="post" action="{{ site.Params.shop.contactEndpoint }}" data-shop-contact>
+<form class="shop-contact" method="post" action="{{ (partialCached "shop/config.html" "c").endpoints.contact }}" data-shop-contact>
   <p class="shop-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
   <p><label for="c-name" class="sr">{{ i18n "shopName" }}</label><input id="c-name" type="text" name="name" placeholder="{{ i18n "shopName" }}" required autocomplete="name" maxlength="200"></p>
   <p><label for="c-mail" class="sr">{{ i18n "shopMail" }}</label><input id="c-mail" type="email" name="email" placeholder="{{ i18n "shopMail" }}" required autocomplete="email"></p>

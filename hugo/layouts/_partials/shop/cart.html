@@ -1,26 +1,23 @@
-{{- /* Cart page body: lines from localStorage + go-payments checkout. */ -}}
+{{- /* Cart page body (shop.js renders the lines from localStorage).
+       dict: continueURL (link of "continue shopping"). */ -}}
 <div class="shop-cart" data-shop-cart>
   <div data-cart-lines></div>
-  <p class="shop-cart__empty" data-cart-empty hidden>{{ i18n "shopEmptyCart" }} {{ with .continueURL }}<a href="{{ . }}">{{ i18n "shopContinue" }}</a>{{ end }}</p>
+  <p class="shop-empty" data-cart-empty hidden>{{ i18n "shopEmptyCart" }} {{ with .continueURL }}<a href="{{ . }}">{{ i18n "shopContinue" }}</a>{{ end }}</p>
   <template data-cart-line>
-    <div class="shop-cart__line">
+    <div class="shop-line">
       <img alt="" width="80" height="80" data-f="image">
-      <div><a data-f="url"><strong data-f="name"></strong></a><br><small data-f="options"></small></div>
-      <input type="number" min="1" max="99" aria-label="{{ i18n "shopQuantity" }}" data-f="quantity">
-      <span data-f="total"></span>
-      <button type="button" class="link" data-f="remove">{{ i18n "shopRemove" }}</button>
+      <div class="shop-line__name"><a data-f="url"><strong data-f="name"></strong></a><br><small data-f="options"></small></div>
+      <label class="shop-line__qty"><span class="shop-sr">{{ i18n "shopQuantity" }}</span><input type="number" min="1" max="99" data-f="quantity" inputmode="numeric"></label>
+      <span class="shop-line__total" data-f="total"></span>
+      <button type="button" class="shop-link" data-f="remove">{{ i18n "shopRemove" }}</button>
     </div>
   </template>
-  <p class="shop-cart__subtotal" data-cart-subtotal-row hidden>{{ i18n "shopSubtotal" }}: <strong data-cart-subtotal></strong></p>
-  <div data-checkout hidden>
-    <h2 class="shop-cart__title">{{ i18n "shopCheckout" }}</h2>
-    {{ partial "payments-checkout.html" (dict
-        "endpoint" site.Params.shop.paymentsEndpoint
-        "returnURL" ((partial "shop/page.html" "orderKey").RelPermalink | default "/")
-        "items" (slice)
-        "buttonLabel" (i18n "shopPayNow")
-        "emailLabel" (i18n "shopEmailReceipt")
-        "orLabel" (i18n "shopOrPayByCard")
-        "totalLabel" (i18n "shopTotal")) }}
+  <div class="shop-cart__foot" data-cart-foot hidden>
+    <p class="shop-total">{{ i18n "shopSubtotal" }}: <strong data-cart-subtotal></strong></p>
+    <p class="shop-note">{{ i18n "shopShippingAtNextStep" }}</p>
+    <p class="shop-actions">
+      {{ with .continueURL }}<a class="shop-link" href="{{ . }}">{{ i18n "shopContinue" }}</a>{{ end }}
+      <a class="shop-button" href="{{ partial "shop/url.html" "delivery" }}">{{ i18n "shopToDelivery" }}</a>
+    </p>
   </div>
 </div>

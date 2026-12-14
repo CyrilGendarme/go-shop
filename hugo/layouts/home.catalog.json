@@ -1,13 +1,54 @@
-{{- /* catalog.json: the only prices the Go server trusts (go-shop/catalog). One per language. */ -}}
+{{- /* catalog.json (one per language): products, delivery methods and shop details.
+       The Go server (go-shop/catalog) trusts no other price. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $cur := $c.shop.currency | upper -}}
 {{- $items := dict -}}
 {{- range partial "shop/products.html" (dict) -}}
+  {{- $p := . -}}
+  {{- $variants := slice -}}
+  {{- range .Params.variants -}}
+    {{- $v := dict "options" (.options | default dict) "disabled" (or (.disabled | default false) (eq .stock 0)) -}}
+    {{- with .price }}{{ $v = merge $v (dict "price_cents" (int (math.Round (mul (float .) 100)))) }}{{ end -}}
+    {{- with .image }}{{ $v = merge $v (dict "image" (. | absURL)) }}{{ end -}}
+    {{- $variants = $variants | append $v -}}
+  {{- end -}}
+  {{- $soldOut := and (isset .Params "stock") (eq (int .Params.stock) 0) -}}
   {{- $items = merge $items (dict .Params.sku (dict
       "name" .Title
       "price_cents" (int (math.Round (mul (float .Params.price) 100)))
-      "currency" (.Params.currency | default site.Params.shop.currency)
+      "compare_at_cents" (int (math.Round (mul (float (.Params.compareAt | default 0)) 100)))
+      "currency" (.Params.currency | default $cur | upper)
       "url" .Permalink
+      "image" (index (.Params.images | default (slice "")) 0 | absURL)
       "options" (.Params.options | default slice)
+      "variants" $variants
       "shipping_cents" (int (math.Round (mul (float (.Params.shipping | default 0)) 100)))
-      "disabled" (.Params.disabled | default false))) -}}
+      "disabled" (or (.Params.disabled | default false) $soldOut))) -}}
 {{- end -}}
-{{- dict "language" site.Language.Lang "currency" site.Params.shop.currency "products" $items | jsonify (dict "indent" "  ") -}}
+{{- $methods := slice -}}
+{{- range $c.shipping.methods -}}
+  {{- $methods = $methods | append (dict
+      "id" .id
+      "title" (partial "shop/t.html" (dict "v" .title))
+      "description" (partial "shop/t.html" (dict "v" .description))
+      "price_cents" (cond (isset . "priceCents") (int (.priceCents | default 0)) (int (math.Round (mul (float (.price | default 0)) 100))))
+      "free_from_cents" (cond (isset . "freeFromCents") (int (.freeFromCents | default 0)) (int (math.Round (mul (float (.freeFrom | default 0)) 100))))
+      "per_item_cents" (cond (isset . "perItemCents") (int (.perItemCents | default 0)) (int (math.Round (mul (float (.perItem | default 0)) 100))))
+      "countries" (.countries | default slice)
+      "requires_address" (cond (isset . "requiresAddress") .requiresAddress true)) -}}
+{{- end -}}
+{{- $pages := dict -}}
+{{- range $k := slice "shop" "cart" "delivery" "payment" "thanks" "terms" -}}
+  {{- with partial "shop/page.html" $k }}{{ $pages = merge $pages (dict $k .Permalink) }}{{ end -}}
+{{- end -}}
+{{- dict
+    "language" site.Language.Lang
+    "currency" $cur
+    "shop" (dict "name" (partial "shop/t.html" (dict "v" $c.site.name)) "url" ($c.site.url | default site.BaseURL)
+                 "email" ($c.company.email | default "") "legal_name" ($c.company.legalName | default "")
+                 "reference_prefix" ($c.shop.referencePrefix | default ""))
+    "checkout" (dict "require_terms" $c.checkout.requireTerms "require_phone" $c.checkout.requirePhone)
+    "shipping" (dict "countries" ($c.shipping.countries | default slice) "methods" $methods)
+    "pages" $pages
+    "products" $items
+  | jsonify (dict "indent" "  ") -}}

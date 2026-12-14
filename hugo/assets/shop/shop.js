@@ -1,39 +1,147 @@
-// go-shop browser script: localStorage cart, add-to-cart forms, cart page + go-payments
-// checkout, order page, product gallery, contact form. No dependencies.
+// go-shop browser script. No dependencies, no tracking.
 //
-// The cart stores display data only; the server re-prices every checkout from catalog.json.
-// Cart SKU = "<product sku>|<option value>|…" (see go-shop/catalog).
+//   ShopCart     localStorage cart (window.ShopCart)
+//   ShopConsent  cookie consent (window.ShopConsent)
+//   product page add-to-cart with variants, gallery, grid filters
+//   checkout:    cart page → delivery (/api/shop/quote) → payment (/api/shop/checkout
+//                then go-payments) → thank-you (/api/shop/orders/<ref>)
+//   contact form
+//
+// The browser never decides a price: the server re-prices everything from catalog.json.
 const me = document.currentScript || document.querySelector('script[data-shop-storage]');
-const KEY = me?.dataset.shopStorage || 'shop-cart-v1';
-const CURRENCY = me?.dataset.shopCurrency || 'EUR';
-const LOCALE = me?.dataset.shopLocale || document.documentElement.lang || 'en';
-const money = (v) => new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY }).format(v);
+const D = me ? me.dataset : {};
+const KEY = D.shopStorage || 'shop-cart-v1';
+const CURRENCY = D.shopCurrency || 'EUR';
+const LOCALE = D.shopLocale || document.documentElement.lang || 'en';
+const LANG = D.shopLang || document.documentElement.lang || 'en';
+const T = (() => { try { return JSON.parse(D.shopI18n || '{}'); } catch { return {}; } })();
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const money = (v, cur = CURRENCY) => new Intl.NumberFormat(LOCALE, { style: 'currency', currency: cur }).format(v);
+const cents = (c, cur) => money(c / 100, cur);
 const emit = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
+const store = {
+  get(k, def) { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* */ } },
+};
 
+/* ---------------- cart ---------------- */
 export const cart = {
-  items() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } },
-  save(items) { localStorage.setItem(KEY, JSON.stringify(items)); renderCount(); emit('shop:cart', { items }); },
+  items() { return store.get(KEY, []).filter((it) => it && it.sku && it.quantity > 0); },
+  save(items) { store.set(KEY, items); renderCount(); emit('shop:cart', { items }); },
   add(item) {
     const items = cart.items();
     const found = items.find((it) => it.sku === item.sku);
     if (found) found.quantity = Math.min(99, found.quantity + item.quantity); else items.push(item);
     cart.save(items);
   },
-  clear() { cart.save([]); },
+  clear() { cart.save([]); store.del(KEY + ':checkout'); },
   count() { return cart.items().reduce((s, it) => s + it.quantity, 0); },
   total() { return cart.items().reduce((s, it) => s + it.price * it.quantity, 0); },
+  lines() { return cart.items().map((it) => ({ sku: it.sku, quantity: it.quantity })); },
 };
 window.ShopCart = cart;
+const checkoutState = {
+  get() { return store.get(KEY + ':checkout', {}); },
+  set(v) { store.set(KEY + ':checkout', { ...checkoutState.get(), ...v }); },
+};
 
 function renderCount() {
   const n = cart.count();
-  document.querySelectorAll('[data-shop-count]').forEach((el) => { el.textContent = n; el.hidden = n === 0; });
+  $$('[data-shop-count]').forEach((el) => { el.textContent = n; el.hidden = n === 0; });
 }
 
-// Product gallery thumbnails
-document.querySelectorAll('[data-shop-gallery]').forEach((g) => {
+async function api(base, path, body) {
+  const r = await fetch(base + path, body === undefined ? { credentials: 'same-origin' } : {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || T.generic || 'Error'); e.data = data; e.status = r.status; throw e; }
+  data.quoteError = r.headers.get('X-Quote-Error');
+  return data;
+}
+
+/* ---------------- consent ---------------- */
+const consentEl = $('[data-shop-consent]');
+export const consent = (() => {
+  const name = consentEl?.dataset.name || 'shop-consent';
+  const version = consentEl?.dataset.version || '1';
+  const maxAge = consentEl?.dataset.maxAge || String(182 * 86400);
+  const read = () => {
+    const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name.replace(/[-.]/g, '\\$&') + '=([^;]*)'));
+    if (!m) return null;
+    const [v, cats = ''] = decodeURIComponent(m[1]).split(':');
+    return v === 'v' + version ? cats.split(',').filter(Boolean) : null;
+  };
+  let current = read();
+  const api = {
+    get: () => current,                       // null = not answered yet
+    has: (cat) => !!current && current.includes(cat),
+    set(cats) {
+      current = [...new Set(cats)];
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${name}=${encodeURIComponent('v' + version + ':' + current.join(','))}; Max-Age=${maxAge}; Path=/; SameSite=Lax${secure}`;
+      if (consentEl) consentEl.hidden = true;
+      activate();
+      emit('shop:consent', { categories: current });
+    },
+    open() {
+      if (!consentEl) return;
+      consentEl.hidden = false;
+      $$('[data-consent-choices] input[name]', consentEl).forEach((i) => { i.checked = api.has(i.name); });
+    },
+  };
+  // <script type="text/plain" data-consent="analytics" [data-src="…"]> runs once accepted;
+  // <div data-consent-embed="embeds" data-src="https://…" data-title="…"> becomes an iframe.
+  function activate() {
+    $$('script[type="text/plain"][data-consent]').forEach((old) => {
+      if (!api.has(old.dataset.consent)) return;
+      const s = document.createElement('script');
+      [...old.attributes].forEach((a) => { if (!['type', 'data-consent', 'data-src'].includes(a.name)) s.setAttribute(a.name, a.value); });
+      if (old.dataset.src) s.src = old.dataset.src; else s.textContent = old.textContent;
+      old.replaceWith(s);
+    });
+    $$('[data-consent-embed]').forEach((box) => {
+      const load = () => {
+        const f = document.createElement('iframe');
+        f.src = box.dataset.src; f.title = box.dataset.title || ''; f.loading = 'lazy'; f.allowFullscreen = true;
+        f.className = 'shop-embed__frame'; box.replaceChildren(f);
+      };
+      if (api.has(box.dataset.consentEmbed)) return load();
+      if (!box.querySelector('button')) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'shop-button'; b.textContent = T.load || 'Load';
+        b.addEventListener('click', () => { api.set([...(current || []), box.dataset.consentEmbed]); });
+        box.append(b);
+      }
+    });
+  }
+  if (consentEl) {
+    const all = $$('[data-consent-choices] input[name]', consentEl).map((i) => i.name);
+    consentEl.hidden = current !== null;
+    consentEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-consent]');
+      if (!b) return;
+      const act = b.dataset.consent;
+      if (act === 'all') api.set(all);
+      else if (act === 'none') api.set([]);
+      else if (act === 'choose') {
+        $('[data-consent-choices]', consentEl).hidden = false;
+        b.hidden = true; $('[data-consent="save"]', consentEl).hidden = false;
+      } else if (act === 'save') api.set($$('[data-consent-choices] input[name]:checked', consentEl).map((i) => i.name));
+    });
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-cookie-settings]')) { e.preventDefault(); api.open(); } });
+  activate();
+  return api;
+})();
+window.ShopConsent = consent;
+
+/* ---------------- product page ---------------- */
+$$('[data-shop-gallery]').forEach((g) => {
   const track = g.firstElementChild;
-  const thumbs = [...g.querySelectorAll('[data-thumb]')];
+  const thumbs = $$('[data-thumb]', g);
   thumbs.forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
     track.scrollTo({ left: track.clientWidth * Number(a.dataset.thumb), behavior: 'smooth' });
@@ -46,29 +154,101 @@ document.querySelectorAll('[data-shop-gallery]').forEach((g) => {
   mark();
 });
 
-// Add to cart
-document.querySelectorAll('[data-shop-add]').forEach((form) => form.addEventListener('submit', (e) => {
-  e.preventDefault();
+$$('[data-shop-add]').forEach((form) => {
   const d = form.dataset;
-  const options = [...form.querySelectorAll('select')].map((s) => s.value);
-  const quantity = Math.max(1, Math.min(99, parseInt(form.quantity.value, 10) || 1));
-  cart.add({ sku: [d.sku, ...options].join('|'), name: d.name, options: options.join(' / '), price: Number(d.price), image: d.image, url: d.url, quantity });
-  form.querySelector('[data-added]')?.removeAttribute('hidden');
-}));
+  const variants = (() => { try { return JSON.parse(d.variants || '[]'); } catch { return []; } })();
+  const selects = $$('select', form);
+  const button = $('[data-shop-buy-button]', form);
+  const soldOut = button?.disabled;
+  const priceEl = form.closest('.shop-product')?.querySelector('[data-shop-price] .shop-price__now');
+  const variant = () => {
+    const values = Object.fromEntries(selects.map((s) => [s.name, s.value]));
+    return variants.find((v) => Object.entries(v.options || {}).every(([k, val]) => values[k] === val));
+  };
+  const update = () => {
+    const v = selects.every((s) => s.value) ? variant() : null;
+    const price = v && v.price != null ? v.price : Number(d.price);
+    if (priceEl) priceEl.textContent = money(price);
+    const off = soldOut || !!(v && v.disabled);
+    if (button) { button.disabled = off; button.textContent = off ? (T.soldOut || '') : (T.add || button.textContent); }
+    $('[data-unavailable]', form).hidden = !(v && v.disabled);
+    return { v, price };
+  };
+  selects.forEach((s) => s.addEventListener('change', update));
+  if (variants.length) update();
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!form.reportValidity()) return;
+    const { v, price } = update();
+    if (v && v.disabled) return;
+    const options = selects.map((s) => s.value);
+    const quantity = Math.max(1, Math.min(99, parseInt(form.quantity?.value, 10) || 1));
+    cart.add({ sku: [d.sku, ...options].join('|'), name: d.name, options: options.join(' / '), price, image: (v && v.image) || d.image, url: d.url, quantity });
+    $('[data-added]', form).hidden = false;
+  });
+});
 
-// Cart page
-const page = document.querySelector('[data-shop-cart]');
-if (page) {
-  const lines = page.querySelector('[data-cart-lines]');
-  const tpl = page.querySelector('[data-cart-line]');
+/* ---------------- grids: filters and sort ---------------- */
+$$('[data-shop-filter]').forEach((box) => {
+  const grid = $('.shop-grid', box);
+  const items = $$(':scope > li', grid);
+  const apply = () => {
+    const active = {};
+    $$('[data-filter-kind]', box).forEach((fs) => {
+      const vals = $$('input:checked', fs).map((i) => i.value);
+      if (vals.length) active[fs.dataset.filterKind] = vals;
+    });
+    let shown = 0;
+    items.forEach((li) => {
+      const ok = Object.entries(active).every(([kind, vals]) => (li.dataset[kind] || '').split(' ').some((x) => vals.includes(x)));
+      li.hidden = !ok; if (ok) shown++;
+    });
+    const sort = $('[data-shop-sort]', box)?.value;
+    const by = {
+      'price-asc': (a, b) => a.dataset.price - b.dataset.price,
+      'price-desc': (a, b) => b.dataset.price - a.dataset.price,
+      name: (a, b) => a.dataset.name.localeCompare(b.dataset.name, LOCALE),
+    }[sort] || ((a, b) => a.dataset.order - b.dataset.order);
+    grid.append(...items.sort(by));
+    $('[data-shop-noresults]', box).hidden = shown > 0;
+  };
+  box.addEventListener('change', apply);
+});
+
+/* ---------------- summary box (delivery, payment, thank-you) ---------------- */
+function renderSummary(root, q) {
+  const ul = $('[data-summary-lines]', root);
+  if (ul) {
+    ul.replaceChildren(...q.lines.map((l) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="q"></span> <span class="n"></span> <span class="t"></span>';
+      li.querySelector('.q').textContent = l.quantity + ' ×';
+      li.querySelector('.n').textContent = l.name + (l.options ? ' (' + l.options + ')' : '');
+      li.querySelector('.t').textContent = cents(l.total_cents, q.currency);
+      return li;
+    }));
+  }
+  const set = (k, v) => { const el = $(`[data-summary-${k}]`, root); if (el) el.textContent = v; };
+  set('subtotal', cents(q.subtotal_cents, q.currency));
+  set('shipping', q.method || q.shipping_cents ? (q.shipping_cents ? cents(q.shipping_cents, q.currency) : (T.free || '0')) : '…');
+  set('total', cents(q.total_cents || q.subtotal_cents, q.currency));
+}
+const addressText = (a) => [[a.first_name, a.last_name].filter(Boolean).join(' '), a.company, a.line1, a.line2,
+  [a.postal_code, a.city].filter(Boolean).join(' '), a.country, a.phone].filter(Boolean).join(', ');
+
+/* ---------------- cart page ---------------- */
+const cartPage = $('[data-shop-cart]');
+if (cartPage) {
+  const lines = $('[data-cart-lines]', cartPage);
+  const tpl = $('[data-cart-line]', cartPage);
   const render = () => {
     const items = cart.items();
     lines.replaceChildren();
     items.forEach((it, i) => {
       const row = tpl.content.firstElementChild.cloneNode(true);
       const f = (k) => row.querySelector(`[data-f="${k}"]`);
-      if (f('image')) f('image').src = it.image;
-      f('url').href = it.url; f('name').textContent = it.name; f('options').textContent = it.options;
+      if (f('image')) { if (it.image) f('image').src = it.image; else f('image').remove(); }
+      f('url').href = it.url; f('name').textContent = it.name; f('options').textContent = it.options || '';
       f('quantity').value = it.quantity; f('total').textContent = money(it.price * it.quantity);
       f('quantity').addEventListener('change', (e) => {
         const all = cart.items(); all[i].quantity = Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1)); cart.save(all); render();
@@ -76,32 +256,152 @@ if (page) {
       f('remove').addEventListener('click', () => { const all = cart.items(); all.splice(i, 1); cart.save(all); render(); });
       lines.append(row);
     });
-    const empty = items.length === 0;
-    page.querySelector('[data-cart-empty]').hidden = !empty;
-    page.querySelector('[data-cart-subtotal-row]').hidden = empty;
-    page.querySelector('[data-checkout]').hidden = empty;
-    page.querySelector('[data-cart-subtotal]').textContent = money(cart.total());
-    const pay = page.querySelector('[data-payments]');
-    const body = { items: items.map((it) => ({ sku: it.sku, quantity: it.quantity })) };
-    if (pay) {
-      pay.dataset.cart = JSON.stringify(body);
-      window.GoPayments?.setCart?.(pay, body);
-    }
+    $('[data-cart-empty]', cartPage).hidden = items.length > 0;
+    $('[data-cart-foot]', cartPage).hidden = items.length === 0;
+    $('[data-cart-subtotal]', cartPage).textContent = money(cart.total());
   };
   render();
-  page.addEventListener('payments:ready', render, { once: true });
 }
 
-// Order page: the provider sent the buyer back with a payment reference → empty the cart.
-if (document.querySelector('[data-shop-order]') && /payment_intent|token=|paymentId/.test(location.search)) cart.clear();
+/* ---------------- delivery page ---------------- */
+const delivery = $('[data-shop-delivery]');
+if (delivery) {
+  const form = $('form', delivery);
+  const base = delivery.dataset.api;
+  const methodsBox = $('[data-methods]', delivery);
+  const tpl = $('[data-method]', delivery);
+  const err = $('[data-error]', delivery);
+  if (!cart.count()) location.replace(delivery.dataset.cartUrl);
+  const saved = checkoutState.get();
+  const addr = saved.shipping || {};
+  for (const [k, v] of Object.entries({ email: saved.email, phone: addr.phone, ...addr, notes: saved.notes })) {
+    if (v && form.elements[k] && form.elements[k].type !== 'radio') form.elements[k].value = v;
+  }
+  let quote = null;
+  const values = () => {
+    const f = Object.fromEntries(new FormData(form));
+    return {
+      lang: LANG, items: cart.lines(), country: f.country, method: f.method || saved.method || '',
+      email: (f.email || '').trim(), notes: f.notes || '', website: f.website || '',
+      shipping: { first_name: f.first_name, last_name: f.last_name, company: f.company, line1: f.line1, line2: f.line2,
+        postal_code: f.postal_code, city: f.city, country: f.country, phone: f.phone },
+    };
+  };
+  const needsAddress = () => {
+    const m = quote?.methods?.find((x) => x.id === form.elements.method?.value);
+    const need = !m || m.requires_address;
+    $$('[data-address]', form).forEach((i) => { i.required = need; });
+    return need;
+  };
+  const refresh = async () => {
+    const v = values();
+    try {
+      quote = await api(base, '/quote', v);
+    } catch (e) { err.textContent = e.message; err.hidden = false; return; }
+    err.hidden = true;
+    methodsBox.replaceChildren(...(quote.methods || []).map((m) => {
+      const el = tpl.content.firstElementChild.cloneNode(true);
+      const input = $('input', el); input.value = m.id; input.checked = m.id === (quote.method || v.method);
+      $('[data-f="title"]', el).textContent = m.title;
+      $('[data-f="cost"]', el).textContent = m.cost_cents ? cents(m.cost_cents, quote.currency) : (T.free || '0');
+      $('[data-f="description"]', el).textContent = m.description || '';
+      return el;
+    }));
+    if (!quote.methods?.length) methodsBox.innerHTML = `<p class="shop-error">${T.noMethod || ''}</p>`;
+    else if (!$('input:checked', methodsBox)) { $('input', methodsBox).checked = true; return refresh(); }
+    needsAddress();
+    renderSummary(delivery, quote);
+  };
+  form.elements.country?.addEventListener('change', refresh);
+  methodsBox.addEventListener('change', refresh);
+  refresh();
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    needsAddress();
+    if (!form.checkValidity() || !quote?.method) { form.reportValidity(); err.textContent = T.fields || ''; err.hidden = false; return; }
+    const v = values();
+    checkoutState.set({ email: v.email, shipping: v.shipping, method: quote.method, notes: v.notes, website: v.website, country: v.country });
+    location.assign(delivery.dataset.next);
+  });
+}
 
-// Contact form → JSON POST (go-shop/contact)
-document.querySelectorAll('[data-shop-contact]').forEach((form) => form.addEventListener('submit', async (e) => {
+/* ---------------- payment page ---------------- */
+const payment = $('[data-shop-payment]');
+if (payment) {
+  const base = payment.dataset.api;
+  const st = checkoutState.get();
+  const err = $('[data-error]', payment);
+  if (!cart.count()) location.replace(payment.dataset.cartUrl);
+  else if (!st.email || !st.method) location.replace(payment.dataset.deliveryUrl);
+  const body = () => ({ lang: LANG, items: cart.lines(), country: st.country, method: st.method, email: st.email,
+    shipping: st.shipping, notes: st.notes, website: st.website });
+  $('[data-recap-address]', payment).textContent = st.email ? st.email + ' — ' + addressText(st.shipping || {}) : '';
+  api(base, '/quote', body()).then((q) => {
+    renderSummary(payment, q);
+    const m = (q.methods || []).find((x) => x.id === q.method);
+    $('[data-recap-method]', payment).textContent = m ? m.title : '';
+    if (q.quoteError) { err.textContent = q.quoteError; err.hidden = false; }
+  }).catch((e) => { err.textContent = e.message; err.hidden = false; });
+  const confirm = $('[data-confirm]', payment);
+  confirm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!confirm.reportValidity()) return;
+    const btn = $('button', confirm); btn.disabled = true;
+    try {
+      const terms = confirm.elements.accept_terms;
+      const o = await api(base, '/checkout', { ...body(), accept_terms: terms ? terms.checked : true });
+      const orders = store.get(KEY + ':orders', {});
+      orders[o.reference] = o.token;
+      store.set(KEY + ':orders', orders);
+      renderSummary(payment, o);
+      $('[data-ref]', payment).textContent = o.reference;
+      confirm.hidden = true;
+      const box = $('[data-pay]', payment); box.hidden = false;
+      const pay = $('[data-payments]', box);
+      const email = $('[data-pay-email]', pay);
+      if (email) { email.value = o.email; email.closest('label, p')?.setAttribute('hidden', ''); email.hidden = true; $('label[for="pay-email"]', pay)?.setAttribute('hidden', ''); }
+      const cartBody = { items: [{ sku: o.payment_sku, quantity: 1 }], email: o.email };
+      pay.dataset.cart = JSON.stringify(cartBody);
+      if (window.GoPayments) window.GoPayments.setCart(pay, cartBody);
+    } catch (ex) {
+      err.textContent = ex.data?.fields ? (T.fields || ex.message) : ex.message; err.hidden = false; btn.disabled = false;
+    }
+  });
+}
+
+/* ---------------- thank-you page ---------------- */
+const orderPage = $('[data-shop-order]');
+if (orderPage) {
+  const q = new URLSearchParams(location.search);
+  const ref = q.get('reference');
+  const orders = store.get(KEY + ':orders', {});
+  const show = async () => {
+    if (!ref || !orders[ref]) return;
+    try {
+      const o = await api(orderPage.dataset.api, '/orders/' + encodeURIComponent(ref) + '?token=' + encodeURIComponent(orders[ref]));
+      $('[data-ref]', orderPage).textContent = o.reference;
+      $('[data-email]', orderPage).textContent = o.email;
+      renderSummary(orderPage, o);
+      $('[data-recap-method]', orderPage).textContent = o.method_name || '';
+      $('[data-recap-address]', orderPage).textContent = addressText(o.shipping || {});
+      $('[data-order]', orderPage).hidden = false;
+      if (o.status === 'paid' || o.status === 'pending') cart.clear();
+    } catch { /* order unknown: keep the payment status only */ }
+  };
+  orderPage.addEventListener('payments:status', (e) => {
+    if (['succeeded', 'pending'].includes(e.detail.status)) cart.clear();
+  });
+  if (/payment_intent|status=succeeded|token=|paymentId/.test(location.search)) cart.clear();
+  show();
+}
+
+/* ---------------- contact form ---------------- */
+$$('[data-shop-contact]').forEach((form) => form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const ok = form.querySelector('[data-ok]'); const err = form.querySelector('[data-err]');
+  const ok = $('[data-ok]', form); const err = $('[data-err]', form);
   ok.hidden = err.hidden = true;
   const body = Object.fromEntries(new FormData(form));
-  body.lang = document.documentElement.lang;
+  body.lang = LANG;
   try {
     const r = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(String(r.status));
@@ -110,3 +410,4 @@ document.querySelectorAll('[data-shop-contact]').forEach((form) => form.addEvent
 }));
 
 renderCount();
+window.addEventListener('storage', (e) => { if (e.key === KEY) renderCount(); });

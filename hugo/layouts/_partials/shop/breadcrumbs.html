@@ -1,0 +1,17 @@
+{{- /* Shop > Category > Product. Context: any shop page or product. */ -}}
+{{- $shop := partial "shop/page.html" "shop" -}}
+{{- $trail := slice -}}
+{{- with $shop }}{{ $trail = $trail | append . }}{{ end -}}
+{{- $catID := "" -}}
+{{- if eq .Params.shopTermKind "category" }}{{ $catID = .Params.parent }}{{ else }}{{ with .Params.shopCategories }}{{ $catID = index . 0 }}{{ end }}{{ end -}}
+{{- with $catID }}{{ with partial "shop/page.html" (printf "category:%s" .) }}
+  {{- with .Params.parent }}{{ with partial "shop/page.html" (printf "category:%s" .) }}{{ $trail = $trail | append . }}{{ end }}{{ end -}}
+  {{- $trail = $trail | append . }}{{ end }}{{ end -}}
+{{- if and $trail (ne .Params.shopPage "shop") }}
+<nav class="shop-breadcrumbs" aria-label="{{ i18n "shopBreadcrumbs" }}">
+  <ol>
+    {{- range $trail }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>{{ end }}
+    <li aria-current="page">{{ .Title }}</li>
+  </ol>
+</nav>
+{{- end }}

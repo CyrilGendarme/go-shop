@@ -1,0 +1,55 @@
+{{- /* go-shop configuration: shop.yaml (hugo.Data.shop) merged over the defaults below.
+       Use: {{ $c := partialCached "shop/config.html" "c" }}. Every text value may be a
+       string or a map per language ({fr: …, en: …}); read it with shop/t.html. */ -}}
+{{- $defaults := dict
+  "site" (dict "name" site.Title "url" site.BaseURL)
+  "shop" (dict
+      "currency" "EUR" "referencePrefix" "" "storageKey" "shop-cart-v1"
+      "returnDays" 14 "refundDays" 14 "returnShippingPaidBy" "customer"
+      "paymentMethods" (slice "Visa / Mastercard" "Apple Pay" "Google Pay" "PayPal"))
+  "checkout" (dict "requireTerms" true "requirePhone" false "notes" true)
+  "endpoints" (dict "api" "/api/shop" "payments" "/payments" "contact" "/api/contact")
+  "pages" (dict
+      "shop"     (dict "en" "shop" "fr" "boutique" "nl" "winkel" "de" "shop")
+      "cart"     (dict "en" "cart" "fr" "panier" "nl" "winkelwagen" "de" "warenkorb")
+      "delivery" (dict "en" "checkout/delivery" "fr" "commande/livraison" "nl" "bestellen/levering" "de" "kasse/lieferung")
+      "payment"  (dict "en" "checkout/payment" "fr" "commande/paiement" "nl" "bestellen/betaling" "de" "kasse/zahlung")
+      "thanks"   (dict "en" "checkout/thank-you" "fr" "commande/merci" "nl" "bestellen/bedankt" "de" "kasse/danke")
+      "notice"   (dict "en" "legal-notice" "fr" "mentions-legales" "nl" "wettelijke-vermeldingen" "de" "impressum")
+      "terms"    (dict "en" "terms-of-sale" "fr" "conditions-generales-de-vente" "nl" "algemene-verkoopsvoorwaarden" "de" "agb")
+      "privacy"  (dict "en" "privacy-policy" "fr" "politique-de-confidentialite" "nl" "privacybeleid" "de" "datenschutz")
+      "cookies"  (dict "en" "cookie-policy" "fr" "politique-cookies" "nl" "cookiebeleid" "de" "cookie-richtlinie")
+      "returns"  (dict "en" "returns-and-refunds" "fr" "retours-et-remboursements" "nl" "retouren-en-terugbetalingen" "de" "widerruf-und-rueckgabe")
+      "shipping" (dict "en" "shipping" "fr" "livraison" "nl" "verzending" "de" "versand"))
+  "titles" (dict
+      "shop"     (dict "en" "Shop" "fr" "Boutique" "nl" "Winkel" "de" "Shop")
+      "cart"     (dict "en" "Cart" "fr" "Panier" "nl" "Winkelwagen" "de" "Warenkorb")
+      "delivery" (dict "en" "Delivery" "fr" "Livraison" "nl" "Levering" "de" "Lieferung")
+      "payment"  (dict "en" "Payment" "fr" "Paiement" "nl" "Betaling" "de" "Zahlung")
+      "thanks"   (dict "en" "Thank you" "fr" "Merci" "nl" "Bedankt" "de" "Danke")
+      "notice"   (dict "en" "Legal notice" "fr" "Mentions légales" "nl" "Wettelijke vermeldingen" "de" "Impressum")
+      "terms"    (dict "en" "Terms of sale" "fr" "Conditions générales de vente" "nl" "Algemene verkoopsvoorwaarden" "de" "Allgemeine Geschäftsbedingungen")
+      "privacy"  (dict "en" "Privacy policy" "fr" "Politique de confidentialité" "nl" "Privacybeleid" "de" "Datenschutzerklärung")
+      "cookies"  (dict "en" "Cookie policy" "fr" "Politique en matière de cookies" "nl" "Cookiebeleid" "de" "Cookie-Richtlinie")
+      "returns"  (dict "en" "Returns and refunds" "fr" "Retours et remboursements" "nl" "Retouren en terugbetalingen" "de" "Widerruf und Rückgabe")
+      "shipping" (dict "en" "Shipping and delivery" "fr" "Livraison et expédition" "nl" "Verzending en levering" "de" "Versand und Lieferung"))
+  "catalog" (dict
+      "categories" slice "collections" slice "tags" slice
+      "collectionBase" (dict "en" "collection" "fr" "collection" "nl" "collectie" "de" "kollektion")
+      "tagBase" (dict "en" "tag" "fr" "etiquette" "nl" "label" "de" "schlagwort")
+      "perPage" 0)
+  "consent" (dict "version" 1 "maxAgeDays" 182 "categories" slice)
+  "legal" (dict "governingLaw" "" "courts" "" "dataRetentionYears" 7 "processors" slice "cookies" slice)
+-}}
+{{- $c := merge $defaults (hugo.Data.shop | default dict) -}}
+{{- $shop := $c.shop -}}
+{{- /* Simple shipping (shop.shippingCents / freeShippingFromCents) when no methods are listed. */ -}}
+{{- $ship := $c.shipping | default dict -}}
+{{- if not $ship.methods -}}
+  {{- $m := dict "id" "standard" "title" (dict "en" "Standard delivery" "fr" "Livraison standard" "nl" "Standaardlevering" "de" "Standardversand")
+        "description" ($shop.deliveryDays | default "") "priceCents" ($shop.shippingCents | default 0)
+        "freeFromCents" ($shop.freeShippingFromCents | default 0) "requiresAddress" true -}}
+  {{- $ship = merge $ship (dict "methods" (slice $m)) -}}
+{{- end -}}
+{{- $c = merge $c (dict "shipping" $ship) -}}
+{{- return $c -}}

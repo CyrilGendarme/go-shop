@@ -1,0 +1,24 @@
+{{- $c := .c }}{{ $co := $c.company | default dict }}{{ $s := $c.shop -}}
+{{- $mail := "" }}{{ with $co.email }}{{ $mail = printf "<a href=\"mailto:%s\">%s</a>" . . | safeHTML }}{{ else }}{{ $mail = partial "shop/v.html" (dict "k" "company.email") }}{{ end -}}
+<h2>Right of withdrawal</h2>
+<p>You have {{ $s.returnDays | default 14 }} days from the day you (or a person you designate) receive the goods to withdraw from your purchase, without giving any reason.</p>
+<p>To withdraw, tell us clearly before that deadline: by email to {{ $mail }}, or by post to {{ partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") }}, {{ partial "shop/legal/address.html" $c }}.
+You may use the model form below, but it is not required.</p>
+<h2>Sending the items back</h2>
+<p>Send the items back within 14 days after telling us, unused, in their original condition and packaging, to the address above.
+Return costs are paid by {{ if eq $s.returnShippingPaidBy "seller" }}us{{ else }}you{{ end }}. You are responsible for any loss of value caused by handling other than what is needed to check the items.</p>
+<h2>Refund</h2>
+<p>We refund all payments received, including the standard delivery cost, within {{ $s.refundDays | default 14 }} days of receiving your withdrawal, using the same payment method.
+We may wait until we receive the items back (or proof that you sent them).</p>
+<h2>Exceptions</h2>
+<p>Personalised or made-to-order items, and sealed hygiene products unsealed after delivery, cannot be returned.</p>
+<h2>Defective or wrong item</h2>
+<p>Write to us within two months of noticing the problem, with your order reference and photos: we replace the item or refund it, at our cost (legal guarantee of conformity, two years from delivery).</p>
+<h2>Model withdrawal form</h2>
+<blockquote class="shop-form-model">
+<p>To {{ partial "shop/v.html" (dict "v" $co.legalName "k" "company.legalName") }}, {{ partial "shop/legal/address.html" $c }}, {{ $mail }}:</p>
+<p>I hereby give notice that I withdraw from my contract of sale of the following goods: …<br>
+Ordered on … / received on … — Order reference: …<br>
+Name: … — Address: …<br>
+Date: … — Signature (only if this form is sent on paper)</p>
+</blockquote>

@@ -1,3 +1,6 @@
-{{- /* Find a shop page (cart, order…) by its translationKey in the current language. */ -}}
-{{- $key := index site.Params.shop . | default . -}}
-{{- return index (where site.RegularPages "TranslationKey" $key) 0 -}}
+{{- /* go-shop page in the current language by key: cart, delivery, payment, thanks, shop,
+       notice, terms, privacy, cookies, returns, shipping; or "category:<id>", "collection:<id>", "tag:<id>". */ -}}
+{{- $key := . -}}
+{{- $found := index (where site.Pages "Params.shopPage" $key) 0 -}}
+{{- if not $found }}{{ $found = index (where site.RegularPages "TranslationKey" $key) 0 }}{{ end -}}
+{{- return $found -}}
