@@ -230,3 +230,24 @@
   .shop-line { --shop-line-thumb: 72px; grid-template-columns: var(--shop-line-thumb) minmax(0, 1fr) auto;
     grid-template-areas: "media info info" "media qty total" "media remove remove"; gap: 8px 14px; }
 }
+
+/* ---------- order tracking ---------- */
+.shop-track { display: grid; gap: 2rem; max-width: 46rem; }
+.shop-track__order { border: 1px solid var(--shop-line, #ddd); border-radius: var(--shop-radius, 8px); padding: 1.25rem; }
+.shop-track__order h2 { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.shop-status { font-size: .8rem; font-weight: 600; padding: .15rem .6rem; border-radius: 999px; background: var(--shop-soft, #f1f1f1); }
+.shop-status[data-s="shipped"], .shop-status[data-s="delivered"] { background: #dff3e7; color: #135e37; }
+.shop-status[data-s="canceled"], .shop-status[data-s="failed"] { background: #fde2e0; color: #8c1d16; }
+.shop-track__steps { list-style: none; padding: 0; margin: 1rem 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.shop-track__steps li { opacity: .45; position: relative; padding-left: 1.1rem; }
+.shop-track__steps li::before { content: ""; position: absolute; left: 0; top: .45em; width: .6rem; height: .6rem; border-radius: 50%; border: 2px solid currentColor; }
+.shop-track__steps li.is-done { opacity: 1; }
+.shop-track__steps li.is-done::before { background: currentColor; }
+.shop-track__steps small { display: block; opacity: .7; }
+.shop-track__parcel { background: var(--shop-soft, #f6f6f6); border-radius: var(--shop-radius, 8px); padding: .75rem 1rem; margin: .5rem 0; }
+.shop-track__list { list-style: none; padding: 0; margin: 0 0 1rem; }
+.shop-track__list li { border-bottom: 1px solid var(--shop-line, #ddd); }
+.shop-track__list button { all: unset; cursor: pointer; display: flex; gap: 1rem; justify-content: space-between; width: 100%; padding: .6rem 0; }
+.shop-track__list button:focus-visible { outline: 2px solid var(--shop-accent); }
+.shop-buy__left { font-weight: 600; }
+.shop-coupon .shop-form__row { align-items: end; }

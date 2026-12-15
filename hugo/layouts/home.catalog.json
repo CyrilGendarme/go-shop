@@ -7,13 +7,16 @@
   {{- $p := . -}}
   {{- $variants := slice -}}
   {{- range .Params.variants -}}
-    {{- $v := dict "options" (.options | default dict) "disabled" (or (.disabled | default false) (eq .stock 0)) -}}
+    {{- $v := dict "options" (.options | default dict) "disabled" (.disabled | default false) -}}
+    {{- if isset . "stock" }}{{ $v = merge $v (dict "stock" (int .stock)) }}{{ end -}}
     {{- with .price }}{{ $v = merge $v (dict "price_cents" (int (math.Round (mul (float .) 100)))) }}{{ end -}}
     {{- with .image }}{{ $v = merge $v (dict "image" (. | absURL)) }}{{ end -}}
     {{- $variants = $variants | append $v -}}
   {{- end -}}
-  {{- $soldOut := and (isset .Params "stock") (eq (int .Params.stock) 0) -}}
-  {{- $items = merge $items (dict .Params.sku (dict
+  {{- $extra := dict -}}
+  {{- /* stock: counted by the server (go-shop/inventory) from this starting level. */ -}}
+  {{- if isset .Params "stock" }}{{ $extra = dict "stock" (int .Params.stock) }}{{ end -}}
+  {{- $items = merge $items (dict .Params.sku (merge $extra (dict
       "name" .Title
       "price_cents" (int (math.Round (mul (float .Params.price) 100)))
       "compare_at_cents" (int (math.Round (mul (float (.Params.compareAt | default 0)) 100)))
@@ -23,7 +26,7 @@
       "options" (.Params.options | default slice)
       "variants" $variants
       "shipping_cents" (int (math.Round (mul (float (.Params.shipping | default 0)) 100)))
-      "disabled" (or (.Params.disabled | default false) $soldOut))) -}}
+      "disabled" (.Params.disabled | default false)))) -}}
 {{- end -}}
 {{- $methods := slice -}}
 {{- range $c.shipping.methods -}}
@@ -38,7 +41,7 @@
       "requires_address" (cond (isset . "requiresAddress") .requiresAddress true)) -}}
 {{- end -}}
 {{- $pages := dict -}}
-{{- range $k := slice "shop" "cart" "delivery" "payment" "thanks" "terms" "returns" "withdraw" "privacy" "notice" -}}
+{{- range $k := slice "shop" "cart" "delivery" "payment" "thanks" "track" "terms" "returns" "withdraw" "privacy" "notice" -}}
   {{- with partial "shop/page.html" $k }}{{ $pages = merge $pages (dict $k .Permalink) }}{{ end -}}
 {{- end -}}
 {{- $a := ($c.company | default dict).address | default dict -}}
@@ -51,7 +54,8 @@
                  "email" ($c.company.email | default "") "legal_name" ($c.company.legalName | default "")
                  "reference_prefix" ($c.shop.referencePrefix | default "")
                  "address" $addr "vat" ($c.company.vat | default "")
-                 "withdrawal_days" (int ($c.shop.returnDays | default 14)))
+                 "withdrawal_days" (int ($c.shop.returnDays | default 14))
+                 "vat_note" (partial "shop/vat-note.html" (dict)))
     "checkout" (dict "require_terms" $c.checkout.requireTerms "require_phone" $c.checkout.requirePhone)
     "shipping" (dict "countries" ($c.shipping.countries | default slice) "methods" $methods)
     "pages" $pages

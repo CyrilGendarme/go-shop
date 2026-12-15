@@ -56,8 +56,11 @@ func orderSummary(t mailText, o *orders.Order) string {
 		}
 		fmt.Fprintf(&b, "  %d × %s  %s\n", l.Quantity, name, money(l.UnitCents*l.Quantity, o.Currency))
 	}
-	fmt.Fprintf(&b, "\n  %s: %s\n  %s: %s\n  %s: %s\n", t.Subtotal, money(o.SubtotalCents, o.Currency),
-		t.Shipping, money(o.ShippingCents, o.Currency), t.Total, money(o.TotalCents, o.Currency))
+	fmt.Fprintf(&b, "\n  %s: %s\n  %s: %s\n", t.Subtotal, money(o.SubtotalCents, o.Currency), t.Shipping, money(o.ShippingCents, o.Currency))
+	if o.DiscountCents > 0 {
+		fmt.Fprintf(&b, "  %s %s: -%s\n", statusTextFor(o.Lang).Discount, o.DiscountCode, money(o.DiscountCents, o.Currency))
+	}
+	fmt.Fprintf(&b, "  %s: %s\n", t.Total, money(o.TotalCents, o.Currency))
 	fmt.Fprintf(&b, "\n%s: %s\n\n%s:\n%s\n", t.Method, o.MethodName, t.Delivery, o.Shipping.Lines())
 	if o.Notes != "" {
 		fmt.Fprintf(&b, "\n%s:\n%s\n", t.Notes, o.Notes)
@@ -79,10 +82,22 @@ func (s *Shop) sendOrderMails(o *orders.Order) {
 	if shopTo == "" {
 		shopTo = info.Email
 	}
-	body := fmt.Sprintf(t.Hello, o.Shipping.FirstName) + "\n\n" + t.Intro + "\n\n" + orderSummary(t, o) +
+	follow := ""
+	if u := s.trackURL(o); u != "" {
+		follow = statusTextFor(o.Lang).FollowOrder + ": " + u + "\n"
+	}
+	if u := s.invoiceURL(o); u != "" {
+		follow += statusTextFor(o.Lang).Invoice + ": " + u + "\n"
+	}
+	if follow != "" {
+		follow += "\n"
+	}
+	body := fmt.Sprintf(t.Hello, o.Shipping.FirstName) + "\n\n" + t.Intro + "\n\n" + follow + orderSummary(t, o) +
 		"\n" + s.legalFooter(o.Lang) + "\n" + t.Questions + "\n\n" + t.Thanks + "\n" + name + "\n" + info.URL + "\n"
-	if err := s.mailer.Send(shopmail.Message{To: []string{o.Email}, ReplyTo: shopTo, Subject: fmt.Sprintf(t.Subject, o.Reference) + " — " + name, Body: body}); err != nil {
-		s.log.Printf("shop: confirmation mail %s: %v", o.Reference, err)
+	if o.Meta["quiet"] != "1" {
+		if err := s.mailer.Send(shopmail.Message{To: []string{o.Email}, ReplyTo: shopTo, Subject: fmt.Sprintf(t.Subject, o.Reference) + " — " + name, Body: body}); err != nil {
+			s.log.Printf("shop: confirmation mail %s: %v", o.Reference, err)
+		}
 	}
 	if shopTo == "" {
 		return

@@ -5,6 +5,7 @@
   <dl class="shop-summary__totals">
     <dt>{{ i18n "shopSubtotal" }}</dt><dd data-summary-subtotal>…</dd>
     <dt>{{ i18n "shopShipping" }}</dt><dd data-summary-shipping>…</dd>
+    <dt data-summary-discount-row hidden>{{ i18n "shopDiscount" }} <span data-summary-coupon></span></dt><dd data-summary-discount-row hidden data-summary-discount></dd>
     <dt class="shop-summary__total">{{ i18n "shopTotal" }}</dt><dd class="shop-summary__total" data-summary-total>…</dd>
   </dl>
   <p class="shop-note">{{ partial "shop/vat-note.html" . }}</p>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="shop-api" content="%API%">
+<title>Shop admin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="admin.css">
+<script src="admin.js" defer></script>
+</head>
+<body>
+<div id="app" class="app" hidden>
+  <nav class="side">
+    <div class="brand"><span id="shop-name">Shop</span><small>admin</small></div>
+    <a href="#dashboard" data-nav="dashboard">Dashboard</a>
+    <a href="#orders" data-nav="orders">Orders <span class="pill" id="to-ship" hidden></span></a>
+    <a href="#customers" data-nav="customers">Customers</a>
+    <a href="#products" data-nav="products">Products &amp; stock</a>
+    <a href="#coupons" data-nav="coupons">Discount codes</a>
+    <a href="#suppliers" data-nav="suppliers">Suppliers</a>
+    <a href="#webhooks" data-nav="webhooks">Webhooks &amp; API</a>
+    <a href="#withdrawals" data-nav="withdrawals">Withdrawals</a>
+    <a href="#settings" data-nav="settings">Settings</a>
+    <div class="side-foot"><a id="site-link" href="/" target="_blank" rel="noopener">View site ↗</a><button class="link" id="logout">Sign out</button></div>
+  </nav>
+  <main id="view" class="view" tabindex="-1"></main>
+</div>
+<div id="login" class="login" hidden>
+  <form id="login-form" class="card">
+    <h1>Shop admin</h1>
+    <label>Your name <input name="name" autocomplete="nickname" placeholder="admin"></label>
+    <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+    <p class="error" id="login-error" hidden></p>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<dialog id="dialog"><form method="dialog" id="dialog-form"></form></dialog>
+</body>
+</html>

@@ -171,6 +171,71 @@ You can also skip writing Go entirely: `go run github.com/CyrilGendarme/go-shop/
 | `CONTACT_TO` | Overrides `company.email` for the contact form. |
 | `ORDERS_DIR` | Order files (default `orders`). Keep this folder private and back it up. |
 | `SHOP_ADMIN_TOKEN`, `ALLOWED_ORIGINS`, `ADDR` | Admin API, CORS for go-payments, listen address. |
+| `SHOP_ADMIN_PASSWORD`, `SHOP_ADMIN_PATH` | Admin panel sign-in and path (default `/admin`, `-` turns it off). |
+| `SHOP_API_KEYS` | Comma-separated keys for `/api/shop/v1`. |
+| `SHOP_DATA_DIR`, `SHOP_SECRET` | Stock, coupons, webhooks, mappings; signing secret for tracking links (generated and stored if unset). |
+| `SHOP_WEBHOOKS` | Extra webhook endpoints, `url\|secret\|events;…`. |
+| `SHOP_INVOICE_PREFIX`, `SHOP_LOW_STOCK` | Invoice number prefix, low-stock threshold. |
+| `ALIEXPRESS_APP_KEY`, `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_AUTO_PAY`, `ALIEXPRESS_PAY_CURRENCY`, `ALIEXPRESS_ORDER_MEMO`, `SHOP_AUTO_FULFIL`, `SHOP_SUPPLIER_SYNC` | Dropshipping. |
+
+## Order management
+
+Everything below runs in the same Go server. State lives in JSON files: orders in `ORDERS_DIR`, the rest in `SHOP_DATA_DIR` (default `$ORDERS_DIR/shop-data`: stock, coupons, webhooks, supplier mappings, invoice counters, the AliExpress token). Back both up.
+
+### Admin panel
+
+Open `/admin` (`SHOP_ADMIN_PATH` to move it, `-` to turn it off) and sign in with `SHOP_ADMIN_PASSWORD`. Pages:
+
+* **Dashboard**: revenue, orders, average basket, chart, best sellers, countries, low stock.
+* **Orders**: filter by status, date, tag, supplier or text; bulk status change; CSV export. Each order: edit address, lines and shipping; status with optional customer email; add parcels with tracking (the customer gets a "shipped" email with the tracking link); refunds (Stripe and PayPal are refunded through their API, or manual); notes; tags; resend emails; invoice; send to supplier.
+* **New order**: phone or shop orders, paid or not.
+* **Customers**: grouped by email, with their orders and totals.
+* **Products & stock**: stock per product or variant (set, add, untrack), history, supplier mapping.
+* **Coupons**: percent, fixed or free shipping; dates, minimum, uses, once per email, limited to products.
+* **Suppliers**: AliExpress connection, mappings, manual sync.
+* **Webhooks & API**: endpoints, test, delivery log, API docs.
+* **Withdrawals** and **Settings**.
+
+The JSON API behind it is `/api/shop/admin/…`, with `Authorization: Bearer $SHOP_ADMIN_TOKEN` or the panel's session cookie.
+
+### Order API (for other systems)
+
+`/api/shop/v1/…` with `Authorization: Bearer <key>` (keys in `SHOP_API_KEYS`, comma separated).
+
+| | |
+|---|---|
+| `GET /v1/orders?status=&from=&to=&q=&offset=&limit=` | List orders. |
+| `GET /v1/orders/<ref>` | One order. |
+| `POST /v1/orders` | Create an order: `external_id` (idempotent per source), `email`, `lang`, `items` [`sku`, `quantity`, optional `unit_cents` and `name`], `shipping` address, `method`, `coupon`, `status` (`paid` for orders paid elsewhere), `send_emails`. |
+| `POST /v1/orders/<ref>/status` | `{"status":"shipped","note":"…","notify":true}`. |
+| `POST /v1/orders/<ref>/shipments` | `{"carrier":"dhl","number":"…","url":"…"}`. |
+| `GET /v1/stock`, `POST /v1/stock` | Read and set stock. |
+
+### Webhooks
+
+Each order event is POSTed as JSON to the endpoints set in the panel (or `SHOP_WEBHOOKS=url|secret|events;…`): `order.created`, `order.paid`, `order.updated`, `order.status`, `order.shipped`, `order.refunded`, `order.canceled`, `supplier.placed`, `supplier.failed`, `stock.low`. Header `Shop-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`; reject a signature older than five minutes. Failed deliveries are retried after 1 min, 5 min, 30 min, 2 h and 6 h. `webhooks.Verify` checks a signature in Go.
+
+### Customer tracking
+
+The `track` page (`/en/track-order/`, `/fr/suivi-commande/`, …, linked in the footer, the confirmation email and the thank-you page) shows an order from its reference and email, or from the signed link in the emails: status timeline, parcels with tracking links, invoice. "Email me my orders" sends a 24-hour link that lists every order of that address. Lookups are rate limited.
+
+### Stock
+
+Set a quantity in the panel (or `stock` in front matter as the starting value). Paid orders take stock, cancellations and refunds give it back, the cart and checkout refuse more than what is left, and product pages show "Only 3 left" or "Sold out". `SHOP_LOW_STOCK` (default 2) triggers the `stock.low` webhook and an email to the shop.
+
+### Coupons and invoices
+
+The delivery page has a coupon field (`checkout.coupons: false` hides it). The discount is sent to Stripe and PayPal as a discount line. Paid orders get an invoice number `SHOP_INVOICE_PREFIX-YYYY-00001` and a printable invoice page (customer link and admin).
+
+### AliExpress dropshipping
+
+1. Create an app at [openservice.aliexpress.com](https://openservice.aliexpress.com) (Dropshipping category) and set `ALIEXPRESS_APP_KEY` and `ALIEXPRESS_APP_SECRET`. Callback URL: `https://<site>/api/shop/admin/aliexpress/callback`.
+2. In the panel, **Suppliers → Connect AliExpress**. The token is stored and refreshed.
+3. Map each product or variant to an AliExpress product ID and SKU (the panel looks up the SKUs). A variant mapping wins over the product mapping.
+4. When an order is paid, mapped lines are ordered on AliExpress (`aliexpress.ds.order.create`) with the customer's address. Turn it off with `SHOP_AUTO_FULFIL=false` and use **Send to supplier** on the order instead. `ALIEXPRESS_AUTO_PAY=true` pays the AliExpress order from your account; otherwise you pay it in AliExpress.
+5. Every `SHOP_SUPPLIER_SYNC` (default 3 h) the server reads the AliExpress orders: tracking numbers become parcels and the customer gets the shipped email.
+
+AliExpress needs a phone number: set `checkout.requirePhone: true`. Failures show on the order and send `supplier.failed`.
 
 ## EU compliance
 
@@ -198,11 +263,10 @@ cd exampleSite && hugo && go run ../cmd/shop-server -dir public -langs fr,en
 
 ## Not done yet
 
-* Real stock counting: `stock` only marks a product as sold out.
 * VAT per country: prices include taxes; there is no tax breakdown.
-* Discount codes.
-* An admin UI (the admin API is JSON).
 * A separate billing address on the delivery form (the API accepts `billing`).
+* Customer accounts with passwords (customers use emailed links instead).
+* Suppliers other than AliExpress (the `supplier.Supplier` interface is there for them).
 
 ## Sites using it
 

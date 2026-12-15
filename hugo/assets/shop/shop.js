@@ -174,8 +174,30 @@ $$('[data-shop-add]').forEach((form) => {
     $('[data-unavailable]', form).hidden = !(v && v.disabled);
     return { v, price };
   };
-  selects.forEach((s) => s.addEventListener('change', update));
+  // Live stock from the server (the page may be older than the last sale or restock).
+  const live = {};
+  const left = $('[data-left]', form);
+  const availability = async (sku) => {
+    if (!d.api) return null;
+    if (!(sku in live)) {
+      live[sku] = fetch(d.api + '/availability?sku=' + encodeURIComponent(sku), { credentials: 'same-origin' })
+        .then((r) => (r.ok ? r.json() : {})).then((m) => m[sku] || null).catch(() => null);
+    }
+    return live[sku];
+  };
+  const liveCheck = async () => {
+    const full = selects.length && selects.every((s) => s.value);
+    const sku = full ? [d.sku, ...selects.map((s) => s.value)].join('|') : d.sku;
+    const a = await availability(sku);
+    if (!a || !button) return;
+    const v = full ? variant() : null;
+    const off = !a.available || !!(v && v.disabled) || (!a.tracked && soldOut);
+    button.disabled = off; button.textContent = off ? (T.soldOut || '') : (T.add || button.textContent);
+    if (left) { left.hidden = !(a.available && a.quantity); left.textContent = (T.left || '%d').replace('%d', a.quantity || ''); }
+  };
+  selects.forEach((s) => s.addEventListener('change', () => { update(); liveCheck(); }));
   if (variants.length) update();
+  liveCheck();
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;
@@ -232,6 +254,9 @@ function renderSummary(root, q) {
   set('subtotal', cents(q.subtotal_cents, q.currency));
   set('shipping', q.method || q.shipping_cents ? (q.shipping_cents ? cents(q.shipping_cents, q.currency) : (T.free || '0')) : '…');
   set('total', cents(q.total_cents || q.subtotal_cents, q.currency));
+  $$('[data-summary-discount-row]', root).forEach((el) => { el.hidden = !q.discount_cents; });
+  set('discount', q.discount_cents ? '−' + cents(q.discount_cents, q.currency) : '');
+  set('coupon', q.coupon || '');
 }
 const addressText = (a) => [[a.first_name, a.last_name].filter(Boolean).join(' '), a.company, a.line1, a.line2,
   [a.postal_code, a.city].filter(Boolean).join(' '), a.country, a.phone].filter(Boolean).join(', ');
@@ -307,7 +332,7 @@ if (delivery) {
   if (!cart.count()) location.replace(delivery.dataset.cartUrl);
   const saved = checkoutState.get();
   const addr = saved.shipping || {};
-  for (const [k, v] of Object.entries({ email: saved.email, phone: addr.phone, ...addr, notes: saved.notes })) {
+  for (const [k, v] of Object.entries({ email: saved.email, phone: addr.phone, ...addr, notes: saved.notes, coupon: saved.coupon })) {
     if (v && form.elements[k] && form.elements[k].type !== 'radio') form.elements[k].value = v;
   }
   let quote = null;
@@ -315,7 +340,7 @@ if (delivery) {
     const f = Object.fromEntries(new FormData(form));
     return {
       lang: LANG, items: cart.lines(), country: f.country, method: f.method || saved.method || '',
-      email: (f.email || '').trim(), notes: f.notes || '', website: f.website || '',
+      email: (f.email || '').trim(), notes: f.notes || '', website: f.website || '', coupon: (f.coupon || '').trim(),
       shipping: { first_name: f.first_name, last_name: f.last_name, company: f.company, line1: f.line1, line2: f.line2,
         postal_code: f.postal_code, city: f.city, country: f.country, phone: f.phone },
     };
@@ -344,16 +369,22 @@ if (delivery) {
     else if (!$('input:checked', methodsBox)) { $('input', methodsBox).checked = true; return refresh(); }
     needsAddress();
     renderSummary(delivery, quote);
+    const cerr = $('[data-coupon-error]', delivery);
+    if (cerr) { cerr.textContent = quote.coupon_error || ''; cerr.hidden = !quote.coupon_error; }
+    if (quote.stock_error) { err.textContent = (T.stock || '') + ' ' + quote.stock_error; err.hidden = false; }
   };
   form.elements.country?.addEventListener('change', refresh);
+  $('[data-coupon-apply]', delivery)?.addEventListener('click', refresh);
+  form.elements.coupon?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); refresh(); } });
   methodsBox.addEventListener('change', refresh);
   refresh();
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     needsAddress();
     if (!form.checkValidity() || !quote?.method) { form.reportValidity(); err.textContent = T.fields || ''; err.hidden = false; return; }
+    if (quote.stock_error) { err.textContent = (T.stock || '') + ' ' + quote.stock_error; err.hidden = false; return; }
     const v = values();
-    checkoutState.set({ email: v.email, shipping: v.shipping, method: quote.method, notes: v.notes, website: v.website, country: v.country });
+    checkoutState.set({ email: v.email, shipping: v.shipping, method: quote.method, notes: v.notes, website: v.website, country: v.country, coupon: quote.coupon || '' });
     location.assign(delivery.dataset.next);
   });
 }
@@ -367,7 +398,7 @@ if (payment) {
   if (!cart.count()) location.replace(payment.dataset.cartUrl);
   else if (!st.email || !st.method) location.replace(payment.dataset.deliveryUrl);
   const body = () => ({ lang: LANG, items: cart.lines(), country: st.country, method: st.method, email: st.email,
-    shipping: st.shipping, notes: st.notes, website: st.website });
+    shipping: st.shipping, notes: st.notes, website: st.website, coupon: st.coupon || '' });
   $('[data-recap-address]', payment).textContent = st.email ? st.email + ' — ' + addressText(st.shipping || {}) : '';
   api(base, '/quote', body()).then((q) => {
     renderSummary(payment, q);
@@ -397,7 +428,8 @@ if (payment) {
       pay.dataset.cart = JSON.stringify(cartBody);
       if (window.GoPayments) window.GoPayments.setCart(pay, cartBody);
     } catch (ex) {
-      err.textContent = ex.data?.fields ? (T.fields || ex.message) : ex.message; err.hidden = false; btn.disabled = false;
+      err.textContent = ex.data?.stock_error ? (T.stock || '') + ' ' + ex.data.stock_error : ex.data?.fields ? (T.fields || ex.message) : ex.message;
+      err.hidden = false; btn.disabled = false;
     }
   });
 }
@@ -418,6 +450,8 @@ if (orderPage) {
       $('[data-recap-method]', orderPage).textContent = o.method_name || '';
       $('[data-recap-address]', orderPage).textContent = addressText(o.shipping || {});
       $('[data-order]', orderPage).hidden = false;
+      const tl = $('[data-track-link]', orderPage);
+      if (tl) { const a = $('a', tl); a.href += (a.href.includes('?') ? '&' : '?') + 'reference=' + encodeURIComponent(o.reference) + '&token=' + encodeURIComponent(orders[ref]); tl.hidden = false; }
       if (o.status === 'paid' || o.status === 'pending') cart.clear();
     } catch { /* order unknown: keep the payment status only */ }
   };
@@ -426,6 +460,78 @@ if (orderPage) {
   });
   if (/payment_intent|status=succeeded|token=|paymentId/.test(location.search)) cart.clear();
   show();
+}
+
+/* ---------------- order tracking page ---------------- */
+const track = $('[data-shop-track]');
+if (track) {
+  const base = track.dataset.api;
+  const result = $('[data-track-result]', track);
+  const err = $('[data-error]', track);
+  const statusName = (s) => (T.status || {})[s] || s;
+  const when = (d) => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
+  const flow = ['pending', 'paid', 'processing', 'shipped', 'delivered'];
+  const show = (o) => {
+    $('[data-ref]', result).textContent = o.reference;
+    const st = $('[data-status]', result); st.textContent = statusName(o.status); st.dataset.s = o.status;
+    const reached = {};
+    (o.history || []).forEach((h) => { reached[h.status] = reached[h.status] || h.time; });
+    if (reached.delivered) reached.shipped = reached.shipped || reached.delivered;
+    if (reached.shipped || reached.processing) reached.paid = reached.paid || reached.shipped || reached.processing;
+    const off = ['canceled', 'failed', 'refunded'].includes(o.status);
+    $('[data-steps]', result).replaceChildren(...(off ? [o.status] : flow.filter((s) => s !== 'processing' || reached.processing)).map((s) => {
+      const li = document.createElement('li'); li.textContent = statusName(s);
+      if (reached[s] || s === o.status) { li.className = 'is-done'; const sm = document.createElement('small'); sm.textContent = when(reached[s] || o.created); li.append(sm); }
+      return li;
+    }));
+    $('[data-shipments]', result).replaceChildren(...(o.shipments || []).map((sh) => {
+      const div = document.createElement('div'); div.className = 'shop-track__parcel';
+      const b = document.createElement('strong'); b.textContent = (T.parcel || '') + ' ' + [sh.carrier, sh.tracking_number].filter(Boolean).join(' ');
+      div.append(b, document.createElement('br'));
+      if (sh.tracking_url) { const a = document.createElement('a'); a.href = sh.tracking_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = T.trackParcel || sh.tracking_url; div.append(a); }
+      return div;
+    }));
+    renderSummary(result, o);
+    $('[data-recap-method]', result).textContent = o.method_name || '';
+    $('[data-recap-address]', result).textContent = addressText(o.shipping || {});
+    const inv = $('[data-invoice]', result); inv.hidden = !o.invoice_url; if (o.invoice_url) inv.href = o.invoice_url;
+    result.hidden = false; result.focus();
+  };
+  const load = async (body) => {
+    err.hidden = true;
+    try { show(await api(base, '/track', body)); return true; } catch (e) { err.textContent = e.status === 404 ? (T.notFound || e.message) : e.message; err.hidden = false; return false; }
+  };
+  const tf = $('[data-track-form]', track);
+  tf.addEventListener('submit', (e) => {
+    e.preventDefault(); if (!tf.reportValidity()) return;
+    load({ reference: tf.elements.reference.value.trim(), email: tf.elements.email.value.trim() });
+  });
+  const lf = $('[data-link-form]', track);
+  lf.addEventListener('submit', async (e) => {
+    e.preventDefault(); if (!lf.reportValidity()) return;
+    try { await api(base, '/account/link', { email: lf.elements.email.value.trim(), lang: LANG, website: lf.elements.website.value }); } catch { /* same answer */ }
+    $('[data-sent]', lf).hidden = false;
+  });
+  const q = new URLSearchParams(location.search);
+  if (q.get('reference') && q.get('token')) {
+    tf.elements.reference.value = q.get('reference');
+    api(base, '/track?reference=' + encodeURIComponent(q.get('reference')) + '&token=' + encodeURIComponent(q.get('token'))).then(show).catch(() => {});
+  }
+  if (q.get('key')) {
+    api(base, '/account/orders?key=' + encodeURIComponent(q.get('key'))).then((r) => {
+      const list = $('[data-orders-list]', track);
+      list.replaceChildren(...r.orders.map((o) => {
+        const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
+        b.innerHTML = '<span><strong></strong> <small></small></span><span></span><span></span>';
+        b.querySelector('strong').textContent = o.reference; b.querySelector('small').textContent = when(o.created);
+        b.children[1].textContent = statusName(o.status); b.children[2].textContent = cents(o.total_cents, o.currency);
+        b.addEventListener('click', () => show(o));
+        li.append(b); return li;
+      }));
+      $('[data-orders]', track).hidden = false; lf.elements.email.value = r.email;
+      if (r.orders.length === 1) show(r.orders[0]);
+    }).catch(() => { $('[data-expired]', track).hidden = false; });
+  }
 }
 
 /* ---------------- contact form ---------------- */

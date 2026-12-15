@@ -8,7 +8,7 @@
   {{- with .image }}{{ $v = merge $v (dict "image" .) }}{{ end -}}
   {{- $variants = $variants | append $v -}}
 {{- end -}}
-<form class="shop-buy" data-shop-add
+<form class="shop-buy" data-shop-add data-api="{{ (partialCached "shop/config.html" "c").endpoints.api }}"
       data-sku="{{ .Params.sku }}" data-name="{{ .Title }}" data-price="{{ .Params.price }}"
       data-image="{{ index (.Params.images | default (slice "")) 0 }}" data-url="{{ .RelPermalink }}"
       {{- with $variants }} data-variants="{{ . | jsonify }}"{{ end }}>
@@ -28,4 +28,5 @@
   </p>
   <p class="shop-buy__msg" data-added hidden role="status">{{ i18n "shopAdded" }} <a href="{{ partial "shop/url.html" "cart" }}">{{ i18n "shopViewCart" }}</a></p>
   <p class="shop-buy__msg" data-unavailable hidden>{{ i18n "shopUnavailable" }}</p>
+  <p class="shop-buy__msg shop-buy__left" data-left hidden></p>
 </form>

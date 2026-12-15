@@ -1,0 +1,48 @@
+{{- /* Order tracking for customers: reference + email (or the link of an email), status
+       timeline, parcels with their tracking links, invoice; "all my orders" by email link.
+       shop.js talks to /api/shop/track and /api/shop/account/…. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+<div class="shop-track" data-shop-track data-api="{{ $c.endpoints.api }}">
+  <form class="shop-form" data-track-form novalidate>
+    <p>{{ i18n "shopTrackIntro" }}</p>
+    <div class="shop-form__row">
+      <p><label>{{ i18n "shopTrackRef" }} <input name="reference" required autocomplete="off" autocapitalize="characters" placeholder="{{ $c.shop.referencePrefix | default "" }}{{ with $c.shop.referencePrefix }}-{{ end }}20260101-ABC123"></label></p>
+      <p><label>{{ i18n "shopMail" }} <input type="email" name="email" required autocomplete="email"></label></p>
+    </div>
+    <p class="shop-error" data-error role="alert" hidden></p>
+    <p class="shop-actions"><button class="shop-button" type="submit">{{ i18n "shopTrackFind" }}</button></p>
+  </form>
+
+  <section class="shop-track__order" data-track-result hidden tabindex="-1">
+    <h2>{{ i18n "shopOrderRef" }} <strong data-ref></strong> <span class="shop-status" data-status></span></h2>
+    <ol class="shop-track__steps" data-steps></ol>
+    <div data-shipments></div>
+    <ul class="shop-summary__lines" data-summary-lines></ul>
+    <dl class="shop-summary__totals">
+      <dt>{{ i18n "shopSubtotal" }}</dt><dd data-summary-subtotal></dd>
+      <dt>{{ i18n "shopShipping" }}</dt><dd data-summary-shipping></dd>
+      <dt data-summary-discount-row hidden>{{ i18n "shopDiscount" }} <span data-summary-coupon></span></dt><dd data-summary-discount-row hidden data-summary-discount></dd>
+      <dt class="shop-summary__total">{{ i18n "shopTotal" }}</dt><dd class="shop-summary__total" data-summary-total></dd>
+    </dl>
+    <p><strong data-recap-method></strong><br><span data-recap-address></span></p>
+    <p class="shop-actions">
+      <a class="shop-link" data-invoice hidden target="_blank" rel="noopener">{{ i18n "shopInvoice" }}</a>
+      {{- with partial "shop/page.html" "withdraw" }} <a class="shop-link" href="{{ .RelPermalink }}">{{ i18n "shopWithdrawLink" }}</a>{{ end }}
+    </p>
+  </section>
+
+  <section class="shop-track__all">
+    <h2>{{ i18n "shopTrackAll" }}</h2>
+    <div data-orders hidden><ul class="shop-track__list" data-orders-list></ul></div>
+    <p class="shop-error" data-expired hidden>{{ i18n "shopTrackExpired" }}</p>
+    <form class="shop-form" data-link-form novalidate>
+      <p>{{ i18n "shopTrackAllIntro" }}</p>
+      <div class="shop-form__row">
+        <p><label>{{ i18n "shopMail" }} <input type="email" name="email" required autocomplete="email"></label></p>
+        <p class="shop-hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
+        <p class="shop-actions"><button class="shop-button shop-button--ghost" type="submit">{{ i18n "shopTrackSend" }}</button></p>
+      </div>
+      <p class="shop-note" data-sent hidden role="status">{{ i18n "shopTrackSent" }}</p>
+    </form>
+  </section>
+</div>

@@ -39,6 +39,7 @@ type Variant struct {
 	PriceCents *int64            `json:"price_cents,omitempty"`
 	Disabled   bool              `json:"disabled,omitempty"`
 	Image      string            `json:"image,omitempty"`
+	Stock      *int64            `json:"stock,omitempty"` // front-matter stock of this variant
 }
 
 // Product is one entry of catalog.json.
@@ -53,6 +54,8 @@ type Product struct {
 	Variants       []Variant `json:"variants,omitempty"`
 	Shipping       int64     `json:"shipping_cents,omitempty"` // extra shipping per unit
 	Disabled       bool      `json:"disabled,omitempty"`
+	Stock          *int64    `json:"stock,omitempty"` // front-matter stock (nil = not counted)
+	SKU            string    `json:"-"`
 }
 
 // Method is a delivery method from shop.yaml.
@@ -83,6 +86,7 @@ type Info struct {
 	VAT             string `json:"vat,omitempty"`
 	WithdrawalDays  int    `json:"withdrawal_days,omitempty"`
 	ReferencePrefix string `json:"reference_prefix,omitempty"`
+	VATNote         string `json:"vat_note,omitempty"` // "VAT included" or the exemption notice
 }
 
 // CheckoutRules are the checkout settings of shop.yaml.
@@ -369,6 +373,49 @@ func contains(list []string, v string) bool {
 		}
 	}
 	return false
+}
+
+// Canonical returns a cart SKU with its option values in the default language
+// ("tee|Noir|M" → "tee|Black|M"), the form used for stock and supplier mappings.
+// An invalid SKU is returned unchanged.
+func (c *Catalog) Canonical(sku string) string {
+	it, err := c.Item("", sku, 1, 1)
+	if err != nil {
+		return sku
+	}
+	return strings.Join(append([]string{it.Key}, it.Options...), Sep)
+}
+
+// Stock returns the front-matter stock of a cart SKU: a variant's stock (key = the
+// canonical cart SKU) or else the product's (key = product sku).
+func (c *Catalog) Stock(sku string) (key string, quantity int64, ok bool) {
+	parts := strings.Split(c.Canonical(sku), Sep)
+	p, found := c.Product(parts[0])
+	if !found {
+		return "", 0, false
+	}
+	if len(parts)-1 == len(p.Options) {
+		for _, v := range p.Variants {
+			if v.Stock != nil && len(v.Options) > 0 && v.matches(p.Options, parts[1:]) {
+				return strings.Join(parts, Sep), *v.Stock, true
+			}
+		}
+	}
+	if p.Stock != nil {
+		return parts[0], *p.Stock, true
+	}
+	return "", 0, false
+}
+
+// Products returns the products of a language, keyed by product sku.
+func (c *Catalog) Products(lang string) map[string]Product {
+	f := c.File(lang)
+	out := make(map[string]Product, len(f.Products))
+	for k, p := range f.Products {
+		p.SKU = k
+		out[k] = p
+	}
+	return out
 }
 
 // Line validates one cart SKU and returns a go-payments line (default language).

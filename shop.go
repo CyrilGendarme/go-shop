@@ -4,7 +4,11 @@
 //	/api/shop/quote      POST  prices + delivery methods for a cart (delivery page)
 //	/api/shop/checkout   POST  delivery form → draft order (orders package)
 //	/api/shop/orders/…   GET   the customer's order (thank-you page)
-//	/api/shop/admin/…          orders list / status (with ADMIN_TOKEN)
+//	/api/shop/track      POST  order tracking for customers (reference + email)
+//	/api/shop/account/…        "my orders" sign-in link by email, order list
+//	/api/shop/v1/…             order API for other systems (SHOP_API_KEYS)
+//	/api/shop/admin/…          admin API (SHOP_ADMIN_TOKEN / SHOP_ADMIN_PASSWORD)
+//	/admin/                    admin panel (orders, customers, stock, coupons, suppliers…)
 //	/payments/…                go-payments (Stripe, PayPal), priced from the stored order
 //	/api/contact         POST  contact form
 //	/                          the static Hugo build, language redirect, 404s
@@ -25,11 +29,16 @@ import (
 	"github.com/CyrilGendarme/go-payments/checkout"
 	"github.com/CyrilGendarme/go-payments/paypal"
 	"github.com/CyrilGendarme/go-payments/stripe"
+	"github.com/CyrilGendarme/go-shop/aliexpress"
 	"github.com/CyrilGendarme/go-shop/catalog"
 	"github.com/CyrilGendarme/go-shop/contact"
+	"github.com/CyrilGendarme/go-shop/coupons"
+	"github.com/CyrilGendarme/go-shop/inventory"
 	shopmail "github.com/CyrilGendarme/go-shop/mail"
 	"github.com/CyrilGendarme/go-shop/orders"
 	"github.com/CyrilGendarme/go-shop/site"
+	"github.com/CyrilGendarme/go-shop/supplier"
+	"github.com/CyrilGendarme/go-shop/webhooks"
 )
 
 // Config for New. Only Dir and Languages are required.
@@ -59,6 +68,33 @@ type Config struct {
 	// AllowDirectCart lets go-payments charge a plain cart without the delivery step.
 	AllowDirectCart bool
 
+	// DataDir keeps stock, coupons, supplier mappings, webhooks, counters and the
+	// AliExpress token (default $ORDERS_DIR/shop-data, env SHOP_DATA_DIR).
+	DataDir string
+	// AdminPassword enables the admin panel sign-in (default env SHOP_ADMIN_PASSWORD;
+	// the admin token works as a password too).
+	AdminPassword string
+	// AdminPath is where the admin panel is served (default "/admin", env SHOP_ADMIN_PATH; "-" disables).
+	AdminPath string
+	// APIKeys are the keys of the order API (default env SHOP_API_KEYS, comma-separated).
+	APIKeys []string
+	// Secret signs "my orders" links and admin sessions (default env SHOP_SECRET, else
+	// a random secret kept in DataDir).
+	Secret string
+	// Suppliers place paid orders (dropshipping). nil: AliExpress when
+	// ALIEXPRESS_APP_KEY is set.
+	Suppliers []supplier.Supplier
+	// AutoFulfil places supplier orders as soon as an order is paid (default true,
+	// env SHOP_AUTO_FULFIL=0 to place them by hand from the admin panel).
+	AutoFulfil *bool
+	// SupplierSync is how often supplier orders are checked for tracking numbers
+	// (default 3h, env SHOP_SUPPLIER_SYNC; negative disables).
+	SupplierSync time.Duration
+	// InvoicePrefix starts invoice numbers (default shop.yaml referencePrefix, else "INV").
+	InvoicePrefix string
+	// LowStockAt is the default stock alert level (default 2).
+	LowStockAt int64
+
 	// Stripe / PayPal clients; nil means "read the environment" (STRIPE_*, PAYPAL_*).
 	Stripe *stripe.Client
 	PayPal *paypal.Client
@@ -78,9 +114,21 @@ type Shop struct {
 	Orders   orders.Store
 	Payments bool // false when no provider is configured
 
-	cfg    Config
-	log    *log.Logger
-	mailer shopmail.Sender
+	Inventory  *inventory.Store
+	Coupons    *coupons.Store
+	Webhooks   *webhooks.Dispatcher
+	Mappings   *supplier.Mappings
+	AliExpress *aliexpress.Client
+
+	cfg       Config
+	log       *log.Logger
+	mailer    shopmail.Sender
+	suppliers map[string]supplier.Supplier
+	invoices  *orders.Counter
+	secret    []byte
+	dataDir   string
+	stripe    *stripe.Client
+	paypal    *paypal.Client
 	// withdrawDir keeps a JSON copy of every withdrawal statement (proof of receipt).
 	withdrawDir string
 }
@@ -144,13 +192,16 @@ func New(cfg Config) (*Shop, error) {
 		s.mailer = shopmail.New(mc)
 	}
 
+	if err := s.setupServices(); err != nil {
+		return nil, err
+	}
+
 	mux := http.NewServeMux()
+	s.routes(mux)
 	mux.HandleFunc(cfg.APIPrefix+"/quote", s.handleQuote)
 	mux.HandleFunc(cfg.APIPrefix+"/checkout", s.handleCheckout)
 	mux.HandleFunc(cfg.APIPrefix+"/orders/", s.handleOrder)
 	mux.HandleFunc(cfg.APIPrefix+"/withdraw", s.handleWithdraw)
-	mux.HandleFunc(cfg.APIPrefix+"/admin/orders", s.handleAdmin)
-	mux.HandleFunc(cfg.APIPrefix+"/admin/orders/", s.handleAdmin)
 
 	st, pp := cfg.Stripe, cfg.PayPal
 	if st == nil {
@@ -159,6 +210,7 @@ func New(cfg Config) (*Shop, error) {
 	if pp == nil {
 		pp = paypal.FromEnv()
 	}
+	s.stripe, s.paypal = st, pp
 	h, err := checkout.New(checkout.Config{
 		Prefix: cfg.PaymentsPrefix, Pricer: s.pricer(), Stripe: st, PayPal: pp,
 		OnOrderCreated: s.onOrderCreated, OnEvent: s.onEvent, AllowedOrigins: cfg.AllowedOrigins, Logger: logger,
@@ -185,6 +237,7 @@ func New(cfg Config) (*Shop, error) {
 	}
 	mux.Handle("/", site.Handler(site.Config{Dir: cfg.Dir, Languages: cfg.Languages, DefaultLang: cfg.DefaultLang}))
 	s.Handler = site.SecurityHeaders(mux)
+	s.startBackground()
 	return s, nil
 }
 

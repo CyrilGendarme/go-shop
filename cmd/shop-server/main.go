@@ -4,7 +4,10 @@
 //	go run github.com/CyrilGendarme/go-shop/cmd/shop-server -dir public -langs fr,en
 //
 // Environment: STRIPE_*, PAYPAL_* (go-payments), SMTP_*, CONTACT_TO, ORDERS_DIR,
-// SHOP_ADMIN_TOKEN, ALLOWED_ORIGINS, ADDR. Shop name, email, currency and
+// SHOP_ADMIN_TOKEN, ALLOWED_ORIGINS, ADDR, and for order management
+// SHOP_ADMIN_PASSWORD (admin panel at /admin), SHOP_API_KEYS (order API),
+// SHOP_DATA_DIR, SHOP_SECRET, SHOP_WEBHOOKS, SHOP_INVOICE_PREFIX, SHOP_LOW_STOCK,
+// ALIEXPRESS_APP_KEY/SECRET, ALIEXPRESS_AUTO_PAY, SHOP_AUTO_FULFIL (see README). Shop name, email, currency and
 // shipping come from shop.yaml through catalog.json.
 // A site that needs its own order handling copies this file and sets OnPaid.
 package main

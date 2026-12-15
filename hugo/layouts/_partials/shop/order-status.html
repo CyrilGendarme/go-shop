@@ -9,9 +9,13 @@
     <dl class="shop-summary__totals">
       <dt>{{ i18n "shopSubtotal" }}</dt><dd data-summary-subtotal></dd>
       <dt>{{ i18n "shopShipping" }}</dt><dd data-summary-shipping></dd>
+      <dt data-summary-discount-row hidden>{{ i18n "shopDiscount" }} <span data-summary-coupon></span></dt><dd data-summary-discount-row hidden data-summary-discount></dd>
       <dt class="shop-summary__total">{{ i18n "shopTotal" }}</dt><dd class="shop-summary__total" data-summary-total></dd>
     </dl>
     <p><strong data-recap-method></strong><br><span data-recap-address></span></p>
+    {{- with partial "shop/page.html" "track" }}
+    <p data-track-link hidden><a class="shop-link" href="{{ .RelPermalink }}">{{ i18n "shopTrackFollow" }}</a></p>
+    {{- end }}
   </div>
   <p><a class="shop-button" href="{{ partial "shop/url.html" "shop" | default site.Home.RelPermalink }}">{{ i18n "shopContinue" }}</a></p>
 </div>

@@ -31,7 +31,35 @@ const (
 	Canceled Status = "canceled" // payment canceled
 	Refunded Status = "refunded"
 	Shipped  Status = "shipped" // set by the shop owner
+	// Statuses of the fulfilment workflow (admin panel, supplier sync).
+	Processing Status = "processing" // paid, being prepared (or ordered at the supplier)
+	OnHold     Status = "on_hold"    // paid, waiting (stock, question to the customer…)
+	Delivered  Status = "delivered"  // the carrier delivered the parcel
+	// PartiallyRefunded: part of the amount went back to the customer.
+	PartiallyRefunded Status = "partially_refunded"
 )
+
+// Statuses lists every status, in workflow order.
+var Statuses = []Status{Draft, Pending, Paid, Processing, OnHold, Shipped, Delivered, Failed, Canceled, PartiallyRefunded, Refunded}
+
+// Valid reports whether s is a known status.
+func (s Status) Valid() bool {
+	for _, x := range Statuses {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// IsPaid reports whether the money was received (and not entirely refunded).
+func (s Status) IsPaid() bool {
+	switch s {
+	case Paid, Processing, OnHold, Shipped, Delivered, PartiallyRefunded:
+		return true
+	}
+	return false
+}
 
 // Address of the customer.
 type Address struct {
@@ -42,7 +70,8 @@ type Address struct {
 	Line2      string `json:"line2,omitempty"`
 	PostalCode string `json:"postal_code"`
 	City       string `json:"city"`
-	Country    string `json:"country"` // ISO 3166-1 alpha-2
+	Region     string `json:"region,omitempty"` // state / province, when the country needs one
+	Country    string `json:"country"`          // ISO 3166-1 alpha-2
 	Phone      string `json:"phone,omitempty"`
 }
 
@@ -109,6 +138,27 @@ type Order struct {
 	Withdrawals []Withdrawal `json:"withdrawals,omitempty"`
 	// Notified is set once the confirmation emails went out (they are sent once).
 	Notified bool `json:"notified,omitempty"`
+
+	// Discount code applied at checkout and its value (already deducted from TotalCents).
+	DiscountCode  string `json:"discount_code,omitempty"`
+	DiscountCents int64  `json:"discount_cents,omitempty"`
+
+	// Source of the order: "web" (checkout), "api" (order API) or "admin".
+	Source     string `json:"source,omitempty"`
+	ExternalID string `json:"external_id,omitempty"` // id in the system that sent it (API)
+
+	Shipments     []Shipment        `json:"shipments,omitempty"`
+	DeliveredAt   time.Time         `json:"delivered_at,omitempty"`
+	Refunds       []Refund          `json:"refunds,omitempty"`
+	RefundedCents int64             `json:"refunded_cents,omitempty"`
+	Supplier      []SupplierOrder   `json:"supplier_orders,omitempty"`
+	AdminNotes    []Note            `json:"admin_notes,omitempty"`
+	InvoiceNumber string            `json:"invoice_number,omitempty"`
+	InvoiceDate   time.Time         `json:"invoice_date,omitempty"`
+	Tags          []string          `json:"tags,omitempty"`
+	Meta          map[string]string `json:"meta,omitempty"`
+	// StockTaken is set when the ordered quantities were taken from the stock.
+	StockTaken bool `json:"stock_taken,omitempty"`
 }
 
 // Withdrawal is a withdrawal statement sent through the shop's withdrawal form.
@@ -144,6 +194,8 @@ type Store interface {
 	// Update loads the order, calls fn and saves the result atomically.
 	Update(ctx context.Context, ref string, fn func(*Order) error) (*Order, error)
 	List(ctx context.Context) ([]*Order, error)
+	// Delete removes an order (admin: abandoned drafts, test orders).
+	Delete(ctx context.Context, ref string) error
 }
 
 // NewReference returns an order reference such as "GM-20261214-8F3A2C".

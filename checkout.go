@@ -13,7 +13,10 @@ import (
 
 	payments "github.com/CyrilGendarme/go-payments"
 	"github.com/CyrilGendarme/go-shop/catalog"
+	"github.com/CyrilGendarme/go-shop/coupons"
+	"github.com/CyrilGendarme/go-shop/inventory"
 	"github.com/CyrilGendarme/go-shop/orders"
+	"github.com/CyrilGendarme/go-shop/webhooks"
 )
 
 // OrderSKU is the single cart item the payment page sends to go-payments:
@@ -31,6 +34,7 @@ type cartIn struct {
 	Billing  *orders.Address     `json:"billing"`
 	Notes    string              `json:"notes"`
 	Terms    bool                `json:"accept_terms"`
+	Coupon   string              `json:"coupon"`
 	Website  string              `json:"website"` // honeypot
 }
 
@@ -60,7 +64,12 @@ type quoteOut struct {
 	Method        string      `json:"method,omitempty"`
 	SubtotalCents int64       `json:"subtotal_cents"`
 	ShippingCents int64       `json:"shipping_cents"`
+	DiscountCents int64       `json:"discount_cents,omitempty"`
+	Coupon        string      `json:"coupon,omitempty"`
+	CouponError   string      `json:"coupon_error,omitempty"`
 	TotalCents    int64       `json:"total_cents"`
+	// StockError names a line that is out of stock (the checkout refuses the cart).
+	StockError string `json:"stock_error,omitempty"`
 }
 
 type orderOut struct {
@@ -77,8 +86,32 @@ type orderOut struct {
 	MethodName    string          `json:"method_name"`
 	SubtotalCents int64           `json:"subtotal_cents"`
 	ShippingCents int64           `json:"shipping_cents"`
+	DiscountCents int64           `json:"discount_cents,omitempty"`
+	Coupon        string          `json:"coupon,omitempty"`
 	TotalCents    int64           `json:"total_cents"`
 	Created       time.Time       `json:"created"`
+	// Tracking (thank-you and tracking pages).
+	Shipments     []orders.Shipment `json:"shipments,omitempty"`
+	History       []publicChange    `json:"history,omitempty"`
+	RefundedCents int64             `json:"refunded_cents,omitempty"`
+	InvoiceURL    string            `json:"invoice_url,omitempty"`
+}
+
+// publicChange is a status change shown to the customer (no internal notes).
+type publicChange struct {
+	Time   time.Time     `json:"time"`
+	Status orders.Status `json:"status"`
+}
+
+func publicHistory(o *orders.Order) []publicChange {
+	var out []publicChange
+	for _, c := range o.History {
+		if c.Status == orders.Draft || len(out) > 0 && out[len(out)-1].Status == c.Status {
+			continue
+		}
+		out = append(out, publicChange{Time: c.Time, Status: c.Status})
+	}
+	return out
 }
 
 func linesOut(ls []orders.Line) []lineOut {
@@ -93,7 +126,8 @@ func linesOut(ls []orders.Line) []lineOut {
 func toOrderOut(o *orders.Order, withToken bool) orderOut {
 	out := orderOut{Reference: o.Reference, Status: o.Status, Currency: o.Currency, Email: o.Email, Lines: linesOut(o.Lines),
 		Shipping: o.Shipping, Billing: o.Billing, Method: o.Method, MethodName: o.MethodName,
-		SubtotalCents: o.SubtotalCents, ShippingCents: o.ShippingCents, TotalCents: o.TotalCents, Created: o.Created}
+		SubtotalCents: o.SubtotalCents, ShippingCents: o.ShippingCents, DiscountCents: o.DiscountCents, Coupon: o.DiscountCode,
+		TotalCents: o.TotalCents, Created: o.Created, Shipments: o.Shipments, History: publicHistory(o), RefundedCents: o.RefundedCents}
 	if withToken {
 		out.Token = o.Token
 		out.PaymentSKU = strings.Join([]string{OrderSKU, o.Reference, o.Token}, catalog.Sep)
@@ -128,6 +162,36 @@ func (s *Shop) quote(in cartIn) (catalog.Quote, quoteOut, error) {
 	out.SubtotalCents, out.TotalCents = q.SubtotalCents, q.SubtotalCents
 	if err == nil {
 		out.ShippingCents, out.TotalCents = q.ShippingCents, q.TotalCents
+	}
+	if code := coupons.Normalize(in.Coupon); code != "" && len(q.Items) > 0 {
+		var cl []coupons.Line
+		for _, it := range q.Items {
+			cl = append(cl, coupons.Line{Product: it.Key, TotalCents: it.UnitCents * it.Quantity})
+		}
+		r, cerr := s.Coupons.Apply(code, strings.TrimSpace(in.Email), cl)
+		if cerr != nil {
+			out.CouponError = cerr.Error()
+		} else {
+			out.Coupon, out.DiscountCents = r.Code, r.DiscountCents
+			if r.FreeShipping {
+				out.DiscountCents += out.ShippingCents
+			}
+			out.TotalCents -= out.DiscountCents
+		}
+	}
+	var sl []inventory.Line
+	for _, it := range q.Items {
+		sl = append(sl, inventory.Line{SKU: s.Catalog.Canonical(it.SKU), Quantity: it.Quantity})
+	}
+	var short *inventory.ErrShort
+	if serr := s.Inventory.Check(sl); errors.As(serr, &short) {
+		name := short.SKU
+		for _, it := range q.Items {
+			if s.Catalog.Canonical(it.SKU) == short.SKU || inventory.ProductKey(short.SKU) == short.SKU && it.Key == short.SKU {
+				name = strings.TrimSpace(it.Name + " " + strings.Join(it.Options, " / "))
+			}
+		}
+		out.StockError = fmt.Sprintf("%s: %d", name, short.Available)
 	}
 	return q, out, err
 }
@@ -205,9 +269,17 @@ func (s *Shop) handleCheckout(w http.ResponseWriter, r *http.Request) {
 	if rules.RequirePhone && in.Shipping.Phone == "" {
 		missing = append(missing, "phone")
 	}
-	q, _, qerr := s.quote(in)
+	q, qo, qerr := s.quote(in)
 	if qerr != nil {
 		writeErr(w, http.StatusUnprocessableEntity, strings.TrimPrefix(qerr.Error(), payments.ErrInvalidOrder.Error()+": "))
+		return
+	}
+	if qo.StockError != "" {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "out of stock", "stock_error": qo.StockError})
+		return
+	}
+	if qo.CouponError != "" {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": qo.CouponError, "fields": []string{"coupon"}})
 		return
 	}
 	if q.Method.RequiresAddress && (in.Shipping.Line1 == "" || in.Shipping.PostalCode == "" || in.Shipping.City == "") {
@@ -225,8 +297,8 @@ func (s *Shop) handleCheckout(w http.ResponseWriter, r *http.Request) {
 	o := &orders.Order{
 		Reference: orders.NewReference(s.Catalog.Info().ReferencePrefix), Token: orders.NewToken(), Lang: q.Lang, Currency: q.Currency,
 		Email: addr.Address, Shipping: in.Shipping, Billing: in.Billing, Method: q.Method.ID, MethodName: q.Method.Title,
-		SubtotalCents: q.SubtotalCents, ShippingCents: q.ShippingCents, TotalCents: q.TotalCents, Notes: notes,
-		AcceptedTerms: in.Terms, Created: now,
+		SubtotalCents: q.SubtotalCents, ShippingCents: q.ShippingCents, TotalCents: qo.TotalCents, Notes: notes,
+		AcceptedTerms: in.Terms, Created: now, DiscountCode: qo.Coupon, DiscountCents: qo.DiscountCents, Source: "web",
 	}
 	for _, it := range q.Items {
 		o.Lines = append(o.Lines, orders.Line{SKU: it.SKU, Name: it.Name, Options: strings.Join(it.Options, " / "), Quantity: it.Quantity,
@@ -238,6 +310,7 @@ func (s *Shop) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "could not save the order")
 		return
 	}
+	s.Webhooks.Send(webhooks.OrderCreated, o.Reference, s.apiOrder(o))
 	writeJSON(w, http.StatusCreated, toOrderOut(o, true))
 }
 
@@ -269,7 +342,7 @@ func (s *Shop) pricer() payments.Pricer {
 			if !o.Payable() {
 				return payments.Order{}, fmt.Errorf("%w: order %s is already %s", payments.ErrInvalidOrder, o.Reference, o.Status)
 			}
-			po := payments.Order{Reference: o.Reference, Currency: o.Currency, Shipping: o.ShippingCents, Email: o.Email,
+			po := payments.Order{Reference: o.Reference, Currency: o.Currency, Shipping: o.ShippingCents, Discount: o.DiscountCents, Email: o.Email,
 				Description: strings.TrimSpace(s.cfg.Name + " " + o.Reference), Metadata: map[string]string{"lang": o.Lang}}
 			if cart.Email != "" {
 				po.Email = cart.Email
@@ -321,10 +394,13 @@ func (s *Shop) onEvent(ctx context.Context, e payments.Event) error {
 	case payments.EventPaymentPending:
 		status = orders.Pending
 	}
-	var notify bool
+	var paidNow, refundedNow bool
 	o, err := s.Orders.Update(ctx, e.OrderReference, func(o *orders.Order) error {
-		if status == "" || o.Status == status || (o.Status == orders.Paid || o.Status == orders.Shipped) && status != orders.Refunded {
-			return nil // duplicate or late event
+		if status == "" || o.Status == status {
+			return nil // duplicate
+		}
+		if o.Status.IsPaid() && status != orders.Refunded {
+			return nil // late event (failed/pending after the payment, admin moved it on)
 		}
 		note := fmt.Sprintf("%s %s %s %s", e.Provider, e.PaymentID, payments.FormatDecimal(e.Amount, e.Currency), e.Currency)
 		if status == orders.Paid && e.Amount != 0 && e.Amount != o.TotalCents {
@@ -335,9 +411,28 @@ func (s *Shop) onEvent(ctx context.Context, e payments.Event) error {
 		if e.PaymentID != "" {
 			o.PaymentID = e.PaymentID
 		}
+		if status == orders.Refunded {
+			// A refund made at the provider (dashboard) or confirmed by its webhook.
+			if !o.Status.IsPaid() {
+				return nil
+			}
+			amount := e.Amount
+			if amount <= 0 || amount > o.TotalCents {
+				amount = o.TotalCents
+			}
+			if amount <= o.RefundedCents {
+				return nil // already recorded by the admin panel
+			}
+			o.Refunds = append(o.Refunds, orders.Refund{Provider: e.Provider, AmountCents: amount - o.RefundedCents, Reason: "provider", Time: time.Now().UTC()})
+			o.RefundedCents = amount
+			if o.RefundedCents < o.TotalCents {
+				status = orders.PartiallyRefunded
+			}
+			refundedNow = true
+		}
 		o.SetStatus(status, note)
 		if status == orders.Paid && !o.Notified {
-			o.Notified, notify = true, true
+			o.Notified, paidNow = true, true
 		}
 		return nil
 	})
@@ -346,65 +441,13 @@ func (s *Shop) onEvent(ctx context.Context, e payments.Event) error {
 		s.log.Printf("shop: payment event for unknown order %q (%s %s)", e.OrderReference, e.Provider, e.Type)
 	case err != nil:
 		return err
-	case notify:
-		s.sendOrderMails(o)
-		if s.cfg.OnPaid != nil {
-			if err := s.cfg.OnPaid(ctx, o); err != nil {
-				s.log.Printf("shop: OnPaid %s: %v", o.Reference, err)
-			}
-		}
+	case paidNow:
+		s.afterPaid(ctx, o.Reference)
+	case refundedNow:
+		s.Webhooks.Send(webhooks.OrderRefunded, o.Reference, s.apiOrder(o))
 	}
 	if s.cfg.OnEvent != nil {
 		return s.cfg.OnEvent(ctx, e)
 	}
 	return nil
-}
-
-// Admin API, enabled when Config.AdminToken is set:
-//
-//	GET  <prefix>/admin/orders              all orders (newest first)
-//	GET  <prefix>/admin/orders/<ref>        one order, with history
-//	POST <prefix>/admin/orders/<ref>        {"status":"shipped","note":"tracking 123"}
-func (s *Shop) handleAdmin(w http.ResponseWriter, r *http.Request) {
-	auth := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if s.cfg.AdminToken == "" || subtle.ConstantTimeCompare([]byte(auth), []byte(s.cfg.AdminToken)) != 1 {
-		writeErr(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	ref := strings.Trim(strings.TrimPrefix(r.URL.Path, s.cfg.APIPrefix+"/admin/orders"), "/")
-	switch {
-	case ref == "" && r.Method == http.MethodGet:
-		list, err := s.Orders.List(r.Context())
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		writeJSON(w, http.StatusOK, list)
-	case ref != "" && r.Method == http.MethodGet:
-		o, err := s.Orders.Get(r.Context(), ref)
-		if err != nil {
-			writeErr(w, http.StatusNotFound, "order not found")
-			return
-		}
-		writeJSON(w, http.StatusOK, o)
-	case ref != "" && r.Method == http.MethodPost:
-		var in struct {
-			Status orders.Status `json:"status"`
-			Note   string        `json:"note"`
-		}
-		if !decode(w, r, &in) {
-			return
-		}
-		o, err := s.Orders.Update(r.Context(), ref, func(o *orders.Order) error {
-			o.SetStatus(in.Status, in.Note)
-			return nil
-		})
-		if err != nil {
-			writeErr(w, http.StatusNotFound, "order not found")
-			return
-		}
-		writeJSON(w, http.StatusOK, o)
-	default:
-		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
-	}
 }

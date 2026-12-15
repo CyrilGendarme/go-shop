@@ -38,6 +38,16 @@
           <span><strong data-f="title"></strong> <span data-f="cost"></span><br><small data-f="description"></small></span></label>
       </template>
     </fieldset>
+    {{- if ne $c.checkout.coupons false }}
+    <fieldset class="shop-coupon" data-coupon>
+      <legend>{{ i18n "shopCoupon" }} <small>({{ i18n "shopOptional" }})</small></legend>
+      <div class="shop-form__row">
+        <p><input name="coupon" autocomplete="off" autocapitalize="characters" aria-label="{{ i18n "shopCoupon" }}"></p>
+        <p><button class="shop-button shop-button--ghost" type="button" data-coupon-apply>{{ i18n "shopCouponApply" }}</button></p>
+      </div>
+      <p class="shop-error" data-coupon-error role="alert" hidden></p>
+    </fieldset>
+    {{- end }}
     {{- if $c.checkout.notes }}
     <fieldset>
       <legend>{{ i18n "shopNotes" }} <small>({{ i18n "shopOptional" }})</small></legend>
