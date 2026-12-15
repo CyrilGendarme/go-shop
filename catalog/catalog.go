@@ -138,7 +138,8 @@ type Catalog struct {
 	langs []string
 }
 
-// Load reads <dir>/<lang>/catalog.json for each language (the first is the default).
+// Load reads <dir>/<lang>/catalog.json for each language (the first is the default;
+// its file may also be <dir>/catalog.json when that language lives at the root).
 func Load(dir string, langs ...string) (*Catalog, error) {
 	if len(langs) == 0 {
 		langs = []string{""}
@@ -151,8 +152,12 @@ func Load(dir string, langs ...string) (*Catalog, error) {
 func (c *Catalog) Reload() error {
 	files := map[string]File{}
 	n := 0
-	for _, lang := range c.langs {
+	for i, lang := range c.langs {
 		b, err := os.ReadFile(filepath.Join(c.dir, lang, "catalog.json"))
+		if err != nil && i == 0 && os.IsNotExist(err) {
+			// Default language served at the site root (defaultContentLanguageInSubdir = false).
+			b, err = os.ReadFile(filepath.Join(c.dir, "catalog.json"))
+		}
 		if err != nil {
 			return err
 		}

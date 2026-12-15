@@ -69,7 +69,7 @@ Settings go in `data/shop.yaml`. If you prefer `shop.yaml` at the site root, mou
 | `pages` | Slug per language for shop, cart, delivery, payment, thanks, notice, terms, privacy, cookies, returns and shipping. Set one to `false` to write that page yourself. With `shop: false`, category, collection and tag pages go at `/<lang>/<slug>/` unless the term sets its own `url`. |
 | `titles` | Page titles per language. |
 | `catalog` | `categories[]`, `collections[]` and `tags[]` (id, title, slug, url, description, image, parent), plus `collectionBase` and `tagBase`. |
-| `consent` | `version`, `maxAgeDays`, `cookieName` and `categories[]` (id, title, description). |
+| `consent` | `version`, `maxAgeDays`, `cookieName` and `categories[]` (id, title, description). `banner: false` leaves the banner (and its footer link) out, for a site that stores nothing optional and shows no notice. |
 | `legal` | lastUpdated, governingLaw, courts, consumerMediation, supervisoryAuthority, dataRetentionYears, `processors[]`, `cookies[]`, and `extra.<page>` (markdown added to a page). |
 | `endpoints` | `api` (`/api/shop`), `payments` (`/payments`) and `contact` (`/api/contact`). |
 

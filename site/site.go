@@ -30,7 +30,7 @@ func Handler(cfg Config) http.Handler {
 	}
 	fs := http.FileServer(http.Dir(cfg.Dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" && len(cfg.Languages) > 0 {
+		if r.URL.Path == "/" && len(cfg.Languages) > 0 && !rootIndex(cfg.Dir) {
 			http.Redirect(w, r, "/"+PreferredLanguage(r, cfg.Languages, cfg.DefaultLang)+"/", http.StatusFound)
 			return
 		}
@@ -53,6 +53,18 @@ func Handler(cfg Config) http.Handler {
 		w.Header().Set("Cache-Control", cache)
 		fs.ServeHTTP(w, r)
 	})
+}
+
+// rootIndex reports whether the default language lives at the site root
+// (defaultContentLanguageInSubdir = false): then "/" is served, not redirected.
+func rootIndex(dir string) bool {
+	b, err := os.ReadFile(filepath.Join(dir, "index.html"))
+	if err != nil {
+		return false
+	}
+	// Hugo's language redirect page is tiny and has a refresh meta tag.
+	low := strings.ToLower(string(b))
+	return !(len(b) < 1024 && strings.Contains(low, "http-equiv") && strings.Contains(low, "refresh"))
 }
 
 // PreferredLanguage picks the first Accept-Language entry the site has.

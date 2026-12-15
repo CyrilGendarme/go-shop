@@ -6,5 +6,5 @@
   {{- range $keys }}{{ with partial "shop/page.html" . }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>{{ end }}{{ end }}
   {{- /* EU withdrawal function: must stay visible and reachable during the withdrawal period. */}}
   {{- with partial "shop/page.html" "withdraw" }}<li><a href="{{ .RelPermalink }}">{{ i18n "shopWithdrawLink" }}</a></li>{{ end }}
-  <li>{{ partial "shop/cookie-settings.html" . }}</li>
+  {{- if ne (partialCached "shop/config.html" "c").consent.banner false }}<li>{{ partial "shop/cookie-settings.html" . }}</li>{{ end }}
 </ul>

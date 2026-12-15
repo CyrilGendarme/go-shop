@@ -45,7 +45,7 @@
       "collectionBase" (dict "en" "collection" "fr" "collection" "nl" "collectie" "de" "kollektion")
       "tagBase" (dict "en" "tag" "fr" "etiquette" "nl" "label" "de" "schlagwort")
       "perPage" 0)
-  "consent" (dict "version" 1 "maxAgeDays" 182 "categories" slice)
+  "consent" (dict "version" 1 "maxAgeDays" 182 "categories" slice "banner" true)
   "legal" (dict "governingLaw" "" "courts" "" "dataRetentionYears" 7 "processors" slice "cookies" slice)
 -}}
 {{- $c := merge $defaults (hugo.Data.shop | default dict) -}}
