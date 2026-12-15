@@ -22,7 +22,7 @@
       "compare_at_cents" (int (math.Round (mul (float (.Params.compareAt | default 0)) 100)))
       "currency" (.Params.currency | default $cur | upper)
       "url" .Permalink
-      "image" (index (.Params.images | default (slice "")) 0 | absURL)
+      "image" (cond (gt (len (.Params.images | default slice)) 0) (index .Params.images 0 | absURL) "")
       "options" (.Params.options | default slice)
       "variants" $variants
       "shipping_cents" (int (math.Round (mul (float (.Params.shipping | default 0)) 100)))

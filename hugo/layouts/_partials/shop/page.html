@@ -3,4 +3,6 @@
 {{- $key := . -}}
 {{- $found := index (where site.Pages "Params.shopPage" $key) 0 -}}
 {{- if not $found }}{{ $found = index (where site.RegularPages "TranslationKey" $key) 0 }}{{ end -}}
+{{- /* A site page that exists only in the default language (e.g. English-only legal pages). */ -}}
+{{- if not $found }}{{ range first 1 hugo.Sites }}{{ $found = index (where .RegularPages "TranslationKey" $key) 0 }}{{ end }}{{ end -}}
 {{- return $found -}}
