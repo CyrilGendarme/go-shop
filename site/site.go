@@ -67,13 +67,16 @@ func rootIndex(dir string) bool {
 	return !(len(b) < 1024 && strings.Contains(low, "http-equiv") && strings.Contains(low, "refresh"))
 }
 
+// norwegian: browsers send nb, nn or no; sites use "no" or "nb".
+var norwegian = map[string]bool{"no": true, "nb": true, "nn": true}
+
 // PreferredLanguage picks the first Accept-Language entry the site has.
 func PreferredLanguage(r *http.Request, langs []string, def string) string {
 	for _, part := range strings.Split(r.Header.Get("Accept-Language"), ",") {
 		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))
 		tag = strings.SplitN(tag, "-", 2)[0]
 		for _, l := range langs {
-			if tag == l {
+			if tag == l || norwegian[tag] && norwegian[l] {
 				return l
 			}
 		}
