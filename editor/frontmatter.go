@@ -10,6 +10,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"reflect"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -23,6 +25,13 @@ type Doc struct {
 	front *yaml.Node // mapping
 	Body  string
 	crlf  bool
+
+	// The original text of each top-level key, written back as it was unless
+	// the key changed (so untouched lines keep their layout).
+	head    string
+	seg     map[string]string
+	changed map[string]bool
+	compact bool // block lists written "- x" under their key, without indent
 }
 
 // NewDoc returns an empty page.
@@ -64,21 +73,110 @@ func ParseDoc(b []byte) (*Doc, error) {
 		} else if len(n.Content) > 0 {
 			return nil, errors.New("front matter is not a map")
 		}
+		d.split(fm)
 	}
 	return d, nil
+}
+
+var (
+	keyLine   = regexp.MustCompile(`^[^\s#\-'"{\[][^:]*:(\s|$)|^["'][^"']+["']:(\s|$)`)
+	compactRe = regexp.MustCompile(`(?m)^[^\s#][^:]*:\s*\n- `)
+)
+
+// split records the text of each top-level key. Comments and blank lines go
+// with the key that follows them.
+func (d *Doc) split(fm string) {
+	lines := strings.SplitAfter(fm, "\n")
+	var keys []string
+	for i := 0; i+1 < len(d.front.Content); i += 2 {
+		keys = append(keys, d.front.Content[i].Value)
+	}
+	var segs []string
+	var cur, pending strings.Builder
+	started := false
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		switch {
+		case keyLine.MatchString(l):
+			if started {
+				segs = append(segs, cur.String())
+				cur.Reset()
+			} else {
+				d.head = pending.String()
+				pending.Reset()
+			}
+			started = true
+			cur.WriteString(pending.String())
+			pending.Reset()
+			cur.WriteString(l)
+		case started && (t == "" || strings.HasPrefix(l, "#")):
+			pending.WriteString(l)
+		case started:
+			cur.WriteString(pending.String())
+			pending.Reset()
+			cur.WriteString(l)
+		default:
+			pending.WriteString(l)
+		}
+	}
+	if started {
+		cur.WriteString(pending.String())
+		segs = append(segs, cur.String())
+	}
+	if len(segs) != len(keys) {
+		d.head = ""
+		return // unusual layout: the whole front matter is re-encoded
+	}
+	d.seg = map[string]string{}
+	for i, k := range keys {
+		if !strings.HasSuffix(segs[i], "\n") {
+			segs[i] += "\n"
+		}
+		d.seg[k] = segs[i]
+	}
+	d.compact = compactRe.MatchString(fm)
+}
+
+func (d *Doc) touch(key string) {
+	if d.changed == nil {
+		d.changed = map[string]bool{}
+	}
+	d.changed[key] = true
 }
 
 // Bytes writes the page back, with the line endings it had.
 func (d *Doc) Bytes() ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString("---\n")
-	if len(d.front.Content) > 0 {
-		enc := yaml.NewEncoder(&buf)
-		enc.SetIndent(2)
-		if err := enc.Encode(d.front); err != nil {
-			return nil, err
+	if d.seg == nil {
+		if len(d.front.Content) > 0 {
+			if err := encode(&buf, d.front); err != nil {
+				return nil, err
+			}
 		}
-		_ = enc.Close()
+	} else {
+		buf.WriteString(d.head)
+		for i := 0; i+1 < len(d.front.Content); i += 2 {
+			k := d.front.Content[i].Value
+			if seg, ok := d.seg[k]; ok && !d.changed[k] {
+				buf.WriteString(seg)
+				continue
+			}
+			one := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: d.front.Content[i : i+2]}
+			var b bytes.Buffer
+			if err := encode(&b, one); err != nil {
+				return nil, err
+			}
+			out := b.String()
+			if d.compact && d.front.Content[i+1].Kind == yaml.SequenceNode && d.front.Content[i+1].Style&yaml.FlowStyle == 0 {
+				ls := strings.SplitAfter(out, "\n")
+				for j := 1; j < len(ls); j++ {
+					ls[j] = strings.TrimPrefix(ls[j], "  ")
+				}
+				out = strings.Join(ls, "")
+			}
+			buf.WriteString(out)
+		}
 	}
 	buf.WriteString("---\n")
 	buf.WriteString(d.Body)
@@ -87,6 +185,15 @@ func (d *Doc) Bytes() ([]byte, error) {
 		out = bytes.ReplaceAll(out, []byte("\n"), []byte("\r\n"))
 	}
 	return out, nil
+}
+
+func encode(w *bytes.Buffer, n *yaml.Node) error {
+	enc := yaml.NewEncoder(w)
+	enc.SetIndent(2)
+	if err := enc.Encode(n); err != nil {
+		return err
+	}
+	return enc.Close()
 }
 
 func (d *Doc) find(key string) int {
@@ -124,7 +231,26 @@ func (d *Doc) String(key string) string {
 }
 
 // Set replaces or adds a key, keeping the old value's style (quoting, flow lists).
-func (d *Doc) Set(key string, v any) error { return setKey(d.front, key, v) }
+func (d *Doc) Set(key string, v any) error {
+	if i := d.find(key); i >= 0 && same(d.front.Content[i+1], v) {
+		return nil // unchanged: keep the original text
+	}
+	d.touch(key)
+	return setKey(d.front, key, v)
+}
+
+// same reports whether the node already holds v.
+func same(old *yaml.Node, v any) bool {
+	n := &yaml.Node{}
+	if n.Encode(v) != nil {
+		return false
+	}
+	var a, b any
+	if n.Decode(&a) != nil || old.Decode(&b) != nil {
+		return false
+	}
+	return reflect.DeepEqual(a, b)
+}
 
 func setKey(m *yaml.Node, key string, v any) error {
 	n := &yaml.Node{}
@@ -182,6 +308,7 @@ func keepStyle(old, n *yaml.Node) {
 // Delete removes a key.
 func (d *Doc) Delete(key string) {
 	if i := d.find(key); i >= 0 {
+		d.touch(key)
 		d.front.Content = append(d.front.Content[:i], d.front.Content[i+2:]...)
 	}
 }
@@ -212,6 +339,7 @@ func (d *Doc) SetList(key string, v []string) error {
 					return err
 				}
 				keepStyle(d.front.Content[i+1], n)
+				d.touch(key)
 				d.front.Content = append(d.front.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, n)
 				return nil
 			}
