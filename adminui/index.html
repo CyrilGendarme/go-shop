@@ -9,6 +9,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="admin.css">
 <script src="admin.js" defer></script>
+<script src="catalog.js" defer></script>
 </head>
 <body>
 <div id="app" class="app" hidden>
@@ -17,13 +18,15 @@
     <a href="#dashboard" data-nav="dashboard">Dashboard</a>
     <a href="#orders" data-nav="orders">Orders <span class="pill" id="to-ship" hidden></span></a>
     <a href="#customers" data-nav="customers">Customers</a>
-    <a href="#products" data-nav="products">Products &amp; stock</a>
+    <a href="#catalog" data-nav="catalog">Products</a>
+    <a href="#collections" data-nav="collections">Collections</a>
+    <a href="#products" data-nav="products">Stock &amp; suppliers</a>
     <a href="#coupons" data-nav="coupons">Discount codes</a>
     <a href="#suppliers" data-nav="suppliers">Suppliers</a>
     <a href="#webhooks" data-nav="webhooks">Webhooks &amp; API</a>
     <a href="#withdrawals" data-nav="withdrawals">Withdrawals</a>
     <a href="#settings" data-nav="settings">Settings</a>
-    <div class="side-foot"><a id="site-link" href="/" target="_blank" rel="noopener">View site ↗</a><button class="link" id="logout">Sign out</button></div>
+    <div class="side-foot"><a id="build" href="#publish" class="build" hidden>Site</a><a id="site-link" href="/" target="_blank" rel="noopener">View site ↗</a><button class="link" id="logout">Sign out</button></div>
   </nav>
   <main id="view" class="view" tabindex="-1"></main>
 </div>

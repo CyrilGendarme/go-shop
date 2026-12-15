@@ -112,6 +112,7 @@ func (s *Shop) setupServices() error {
 			list = append(list, ae)
 		}
 	}
+	s.setupEditor()
 	for _, sp := range list {
 		s.suppliers[sp.Name()] = sp
 		if ae, ok := sp.(*supplier.AliExpress); ok && s.AliExpress == nil {

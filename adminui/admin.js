@@ -60,6 +60,7 @@ async function start() {
   $('#shop-name').textContent = ME.shop || 'Shop';
   if (ME.site) $('#site-link').href = ME.site;
   route();
+  if (ME.editor && typeof watchBuild === 'function') watchBuild();
 }
 
 /* ---------------- router ---------------- */

@@ -175,6 +175,7 @@ You can also skip writing Go entirely: `go run github.com/CyrilGendarme/go-shop/
 | `SHOP_API_KEYS` | Comma-separated keys for `/api/shop/v1`. |
 | `SHOP_DATA_DIR`, `SHOP_SECRET` | Stock, coupons, webhooks, mappings; signing secret for tracking links (generated and stored if unset). |
 | `SHOP_WEBHOOKS` | Extra webhook endpoints, `url\|secret\|events;…`. |
+| `SHOP_SITE_DIR`, `SHOP_BUILD_CMD`, `SHOP_MEDIA_DIR`, `SHOP_CONTENT_GIT` | Product and collection editor: site source (default: the parent of `-dir` when it holds a Hugo config; `-` turns it off), build command (default `hugo --gc --minify` when installed; `-` = none), upload folder under `static/`, git commit after each publish. |
 | `SHOP_INVOICE_PREFIX`, `SHOP_LOW_STOCK` | Invoice number prefix, low-stock threshold. |
 | `ALIEXPRESS_APP_KEY`, `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_AUTO_PAY`, `ALIEXPRESS_PAY_CURRENCY`, `ALIEXPRESS_ORDER_MEMO`, `SHOP_AUTO_FULFIL`, `SHOP_SUPPLIER_SYNC` | Dropshipping. |
 
@@ -190,13 +191,25 @@ Open `/admin` (`SHOP_ADMIN_PATH` to move it, `-` to turn it off) and sign in wit
 * **Orders**: filter by status, date, tag, supplier or text; bulk status change; CSV export. Each order: edit address, lines and shipping; status with optional customer email; add parcels with tracking (the customer gets a "shipped" email with the tracking link); refunds (Stripe and PayPal are refunded through their API, or manual); notes; tags; resend emails; invoice; send to supplier.
 * **New order**: phone or shop orders, paid or not.
 * **Customers**: grouped by email, with their orders and totals.
-* **Products & stock**: stock per product or variant (set, add, untrack), history, supplier mapping.
+* **Products** and **Collections**: see below.
+* **Stock & suppliers**: stock per product or variant (set, add, untrack), history, supplier mapping.
 * **Coupons**: percent, fixed or free shipping; dates, minimum, uses, once per email, limited to products.
 * **Suppliers**: AliExpress connection, mappings, manual sync.
 * **Webhooks & API**: endpoints, test, delivery log, API docs.
 * **Withdrawals** and **Settings**.
 
 The JSON API behind it is `/api/shop/admin/…`, with `Authorization: Bearer $SHOP_ADMIN_TOKEN` or the panel's session cookie.
+
+### Products and collections
+
+The admin panel edits the shop itself, in every language:
+
+* **Products**: list with search and filters (category, collection, draft, missing translation); duplicate; and a product editor with a tab per language (title, address, description, page text, translated option names and values), images (upload, library, reorder), price and "before" price, options and a variant table (price, image, on sale per combination), categories, collections and tags, published or draft.
+* **Collections**: categories (nested), collections and tags with a name, address, description and image per language; order; and a product picker to fill a collection in one go. Renaming an id updates the products; deleting removes it from them.
+
+It writes the Hugo source: the product pages under `content/` (YAML front matter edited in place: other keys, quoting and flow lists are kept; new pages follow the folder, extension and `url` pattern of the existing ones) and only the `catalog:` block of `shop.yaml`. Uploads go to `static/images/shop/`. Deleted pages move to `$SHOP_DATA_DIR/trash/`. A moment after each change the server runs the build (`hugo --gc --minify`) and reloads the catalog; the menu shows "Publishing…" then "Site: up to date", and **Site** shows the build log.
+
+So the server needs the site source and Hugo: run it next to the site (its `-dir` is the site's `public`) or set `SHOP_SITE_DIR`. With `SHOP_CONTENT_GIT=1` each publish is committed in the site's repository (push it from there, or the next deploy overwrites the changes).
 
 ### Order API (for other systems)
 

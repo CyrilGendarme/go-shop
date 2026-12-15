@@ -33,6 +33,7 @@ import (
 	"github.com/CyrilGendarme/go-shop/catalog"
 	"github.com/CyrilGendarme/go-shop/contact"
 	"github.com/CyrilGendarme/go-shop/coupons"
+	"github.com/CyrilGendarme/go-shop/editor"
 	"github.com/CyrilGendarme/go-shop/inventory"
 	shopmail "github.com/CyrilGendarme/go-shop/mail"
 	"github.com/CyrilGendarme/go-shop/orders"
@@ -95,6 +96,19 @@ type Config struct {
 	// LowStockAt is the default stock alert level (default 2).
 	LowStockAt int64
 
+	// SiteDir is the Hugo site source, edited by the admin panel's product and
+	// collection editor (default env SHOP_SITE_DIR, else the parent of Dir when it
+	// holds a Hugo config; "-" turns the editor off).
+	SiteDir string
+	// BuildCmd rebuilds the site after an edit (default env SHOP_BUILD_CMD, else
+	// "hugo --gc --minify" when hugo is installed; "-" = no automatic build).
+	BuildCmd []string
+	// MediaDir is where uploaded images go, under static/ (default images/shop).
+	MediaDir string
+	// ContentGit commits each published change in the site's git repository
+	// (default env SHOP_CONTENT_GIT=1).
+	ContentGit bool
+
 	// Stripe / PayPal clients; nil means "read the environment" (STRIPE_*, PAYPAL_*).
 	Stripe *stripe.Client
 	PayPal *paypal.Client
@@ -119,6 +133,9 @@ type Shop struct {
 	Webhooks   *webhooks.Dispatcher
 	Mappings   *supplier.Mappings
 	AliExpress *aliexpress.Client
+	// Editor edits the site's products and collections (nil when off).
+	Editor  *editor.Site
+	builder *editor.Builder
 
 	cfg       Config
 	log       *log.Logger

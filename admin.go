@@ -278,7 +278,7 @@ func (s *Shop) manage(w http.ResponseWriter, r *http.Request, who string, full b
 	case route == "me":
 		writeJSON(w, http.StatusOK, map[string]any{"name": who, "shop": s.cfg.Name, "currency": s.Catalog.Currency(),
 			"languages": s.Catalog.Languages(), "statuses": orders.Statuses, "events": webhooks.AllEvents,
-			"suppliers": s.supplierNames(), "site": s.Catalog.Info().URL})
+			"suppliers": s.supplierNames(), "site": s.Catalog.Info().URL, "editor": s.Editor != nil})
 	case route == "stats":
 		days, _ := strconv.Atoi(r.URL.Query().Get("days"))
 		writeJSON(w, http.StatusOK, s.stats(ctx, days))
@@ -312,6 +312,8 @@ func (s *Shop) manage(w http.ResponseWriter, r *http.Request, who string, full b
 		s.manageSuppliers(w, r, parts[1:], who)
 	case route == "webhooks":
 		s.manageWebhooks(w, r, parts[1:])
+	case route == "site":
+		s.manageSite(w, r, parts[1:], who)
 	case route == "withdrawals":
 		writeJSON(w, http.StatusOK, s.withdrawals())
 	case route == "settings":
