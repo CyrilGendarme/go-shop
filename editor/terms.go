@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -217,9 +219,18 @@ func (s *Site) Terms() (map[string][]Term, error) {
 				}
 			}
 		}
+		tps, err := s.termPages(kind)
+		if err != nil {
+			return nil, err
+		}
 		list := []Term{}
 		known := map[string]bool{}
-		if i := findKey(f.root, "catalog"); i >= 0 {
+		if len(tps) > 0 {
+			list = s.contentTerms(kind, tps, members)
+			for _, t := range list {
+				known[t.ID] = true
+			}
+		} else if i := findKey(f.root, "catalog"); i >= 0 {
 			if j := findKey(f.root.Content[i+1], k.List); j >= 0 {
 				for _, n := range f.root.Content[i+1].Content[j+1].Content {
 					if n.Kind != yaml.MappingNode {
@@ -318,6 +329,16 @@ func (s *Site) SaveTerm(kind, oldID string, t Term) error {
 		return errors.New("a category cannot be its own parent")
 	}
 	s.mu.Lock()
+	if tps, err := s.termPages(kind); err != nil || len(tps) > 0 {
+		if err == nil {
+			err = s.saveContentTerm(kind, oldID, t, tps)
+		}
+		s.mu.Unlock()
+		if err == nil && oldID != "" && oldID != t.ID {
+			_, err = s.UpdateLists(k.Field, func(_ string, l []string) ([]string, bool) { return replaceID(l, oldID, t.ID) })
+		}
+		return err
+	}
 	f, err := s.openYAML()
 	if err != nil {
 		s.mu.Unlock()
@@ -402,6 +423,28 @@ func (s *Site) DeleteTerm(kind, id string) error {
 		return fmt.Errorf("unknown kind %q", kind)
 	}
 	s.mu.Lock()
+	if tps, err := s.termPages(kind); err != nil || len(tps) > 0 {
+		if err == nil {
+			stamp := time.Now().Format("20060102-150405")
+			for _, tp := range tps {
+				if tp.id != id {
+					continue
+				}
+				dst := filepath.Join(s.trash(), stamp, filepath.FromSlash(tp.rel))
+				if err = os.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
+					err = moveFile(filepath.Join(s.Dir, filepath.FromSlash(tp.rel)), dst)
+				}
+				if err != nil {
+					break
+				}
+			}
+		}
+		s.mu.Unlock()
+		if err == nil {
+			_, err = s.UpdateLists(k.Field, func(_ string, l []string) ([]string, bool) { return replaceID(l, id, "") })
+		}
+		return err
+	}
 	f, err := s.openYAML()
 	if err != nil {
 		s.mu.Unlock()
@@ -445,6 +488,28 @@ func (s *Site) OrderTerms(kind string, ids []string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if tps, err := s.termPages(kind); err != nil || len(tps) > 0 {
+		if err != nil {
+			return err
+		}
+		pos := map[string]int{}
+		for i, id := range ids {
+			pos[id] = i + 1
+		}
+		for _, tp := range tps {
+			if w, ok := pos[tp.id]; ok {
+				_ = tp.doc.Set("weight", w)
+				b, err := tp.doc.Bytes()
+				if err != nil {
+					return err
+				}
+				if err := writeFile(filepath.Join(s.Dir, filepath.FromSlash(tp.rel)), b); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
 	f, err := s.openYAML()
 	if err != nil {
 		return err
@@ -493,4 +558,233 @@ func (s *Site) SetMembers(kind, id string, keys []string) (int, error) {
 		}
 		return l, false
 	})
+}
+
+// Terms kept as content pages (content/<lang>/shop-categories/<slug>.md and the
+// like), as some sites do instead of shop.yaml catalog.
+var termSections = map[string]string{"category": "shop-categories", "collection": "shop-collections", "tag": "shop-tags"}
+
+type termPage struct {
+	page
+	id string
+}
+
+func (s *Site) termPages(kind string) ([]termPage, error) {
+	sec := termSections[kind]
+	var out []termPage
+	root := s.contentDir()
+	err := filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if e.IsDir() || !isContent(e.Name()) || strings.HasPrefix(e.Name(), "_") {
+			return nil
+		}
+		rel, _ := filepath.Rel(s.Dir, p)
+		rel = filepath.ToSlash(rel)
+		if !strings.Contains("/"+rel, "/"+sec+"/") {
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		doc, err := ParseDoc(b)
+		if err != nil {
+			return nil
+		}
+		tp := termPage{page: page{lang: s.langOf(rel), rel: rel, doc: doc}}
+		for _, k := range []string{kind, "term", "id"} {
+			if v := doc.String(k); v != "" {
+				tp.id = v
+				break
+			}
+		}
+		if tp.id == "" {
+			tp.id = slugOf(rel)
+		}
+		out = append(out, tp)
+		return nil
+	})
+	if os.IsNotExist(err) {
+		err = nil
+	}
+	return out, err
+}
+
+func (s *Site) contentTerms(kind string, pages []termPage, members map[string][]string) []Term {
+	byID := map[string]*Term{}
+	weight := map[string]int{}
+	var order []string
+	for _, tp := range pages {
+		t := byID[tp.id]
+		if t == nil {
+			t = &Term{Kind: kind, ID: tp.id, Title: map[string]string{}, Slug: map[string]string{}, Description: map[string]string{}}
+			byID[tp.id] = t
+			order = append(order, tp.id)
+		}
+		t.Title[tp.lang] = tp.doc.String("title")
+		t.Slug[tp.lang] = slugOf(tp.rel)
+		if d := tp.doc.String("description"); d != "" {
+			t.Description[tp.lang] = d
+		}
+		if t.Image == "" || tp.lang == s.Default() {
+			if im := tp.doc.String("image"); im != "" {
+				t.Image = im
+			}
+		}
+		if p := tp.doc.String("parent"); p != "" {
+			t.Parent = p
+		}
+		var w int
+		if tp.doc.Get("weight", &w) && w > 0 && (weight[tp.id] == 0 || tp.lang == s.Default()) {
+			weight[tp.id] = w
+		}
+	}
+	sort.SliceStable(order, func(i, j int) bool {
+		a, b := weight[order[i]], weight[order[j]]
+		return a != 0 && (b == 0 || a < b)
+	})
+	out := []Term{}
+	for _, id := range order {
+		t := byID[id]
+		t.Products = append([]string{}, members[id]...)
+		t.Count = len(t.Products)
+		out = append(out, *t)
+	}
+	return out
+}
+
+// saveContentTerm writes a term as one page per language, next to the others.
+func (s *Site) saveContentTerm(kind, oldID string, t Term, pages []termPage) error {
+	var mine []termPage
+	for _, tp := range pages {
+		if tp.id == t.ID && t.ID != oldID {
+			return fmt.Errorf("%s %q already exists", kind, t.ID)
+		}
+		if oldID != "" && tp.id == oldID {
+			mine = append(mine, tp)
+		}
+	}
+	byLang := map[string]termPage{}
+	for _, tp := range mine {
+		byLang[tp.lang] = tp
+	}
+	sample := map[string]termPage{}
+	for _, tp := range pages {
+		if _, ok := sample[tp.lang]; !ok {
+			sample[tp.lang] = tp
+		}
+	}
+	idKey := ""
+	for _, k := range []string{kind, "term", "id"} {
+		if len(pages) > 0 && pages[0].doc.Has(k) {
+			idKey = k
+			break
+		}
+	}
+	for _, lang := range s.Languages {
+		title := strings.TrimSpace(firstOf(t.Title[lang], t.Title["*"]))
+		old, exists := byLang[lang]
+		if title == "" && !exists {
+			continue
+		}
+		if title == "" {
+			title = old.doc.String("title")
+		}
+		slug := strings.TrimSpace(firstOf(t.Slug[lang], t.Slug["*"]))
+		if slug == "" {
+			slug = Slugify(title)
+		}
+		if !slugRe.MatchString(slug) {
+			return fmt.Errorf("%s: address %q may only hold lowercase letters, digits and dashes", lang, slug)
+		}
+		var doc *Doc
+		var from, to string
+		if exists {
+			doc, from = old.doc, old.rel
+			to = renamed(old.rel, slug)
+			if doc.Has("url") {
+				_ = doc.Set("url", replaceLast(doc.String("url"), slugOf(old.rel), slug))
+			}
+		} else {
+			doc = NewDoc()
+			sm, ok := sample[lang]
+			switch {
+			case ok:
+				to = renamed(sm.rel, slug)
+				for _, k := range []string{"type", "layout"} {
+					if v := sm.doc.String(k); v != "" {
+						_ = doc.Set(k, v)
+					}
+				}
+				if u := sm.doc.String("url"); u != "" {
+					_ = doc.Set("url", replaceLast(u, slugOf(sm.rel), slug))
+				}
+				if tk := sm.doc.String("translationKey"); tk != "" {
+					if i := strings.LastIndex(tk, sm.id); i > 0 {
+						_ = doc.Set("translationKey", tk[:i]+t.ID)
+					}
+				}
+			default:
+				dir := "content/" + termSections[kind]
+				if s.perLangDirs() {
+					dir = "content/" + lang + "/" + termSections[kind]
+				} else if lang != s.Default() {
+					slug += "." + lang
+				}
+				to = dir + "/" + slug + ".md"
+			}
+			if !doc.Has("translationKey") {
+				_ = doc.Set("translationKey", kind+"-"+t.ID)
+			}
+		}
+		if to != from && fileExists(filepath.Join(s.Dir, filepath.FromSlash(to))) {
+			return fmt.Errorf("%s: a page already exists at %s", lang, to)
+		}
+		errs := []error{doc.Set("title", title)}
+		if doc.Has("linkTitle") {
+			errs = append(errs, doc.Set("linkTitle", title))
+		}
+		desc := strings.TrimSpace(firstOf(t.Description[lang], t.Description["*"]))
+		if doc.Has("description") || desc != "" {
+			errs = append(errs, doc.Set("description", desc))
+		}
+		errs = append(errs, doc.SetOrDelete("image", strings.TrimSpace(t.Image), strings.TrimSpace(t.Image) == ""))
+		if kind == "category" {
+			errs = append(errs, doc.SetOrDelete("parent", t.Parent, t.Parent == ""))
+		}
+		if idKey != "" {
+			errs = append(errs, doc.Set(idKey, t.ID))
+		}
+		if err := errors.Join(errs...); err != nil {
+			return err
+		}
+		b, err := doc.Bytes()
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(s.Dir, filepath.FromSlash(to))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		if from != "" && from != to {
+			if err := os.Rename(filepath.Join(s.Dir, filepath.FromSlash(from)), dst); err != nil {
+				return err
+			}
+		}
+		if err := writeFile(dst, b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func firstOf(v ...string) string {
+	for _, x := range v {
+		if x != "" {
+			return x
+		}
+	}
+	return ""
 }
