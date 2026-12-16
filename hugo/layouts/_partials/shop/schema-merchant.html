@@ -1,0 +1,17 @@
+{{- /* Merchant fields for a JSON-LD Offer (Google merchant listings), from shop.yaml:
+       shippingDetails (cheapest delivery method, shipping.countries or the EU member states)
+       and hasMerchantReturnPolicy (shop.returnDays, shop.returnShippingPaidBy).
+       Argument: the currency code. Returns a dict to merge into an Offer. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $currency := (. | default $c.shop.currency) | upper -}}
+{{- $countries := $c.shipping.countries | default (slice "AT" "BE" "BG" "HR" "CY" "CZ" "DK" "EE" "FI" "FR" "DE" "GR" "HU" "IE" "IT" "LV" "LT" "LU" "MT" "NL" "PL" "PT" "RO" "SK" "SI" "ES" "SE") -}}
+{{- $rate := -1.0 -}}
+{{- range $c.shipping.methods }}
+  {{- $v := 0.0 }}{{ with .price }}{{ $v = float . }}{{ else }}{{ with .priceCents }}{{ $v = div (float .) 100 }}{{ end }}{{ end }}
+  {{- if or (lt $rate 0.0) (lt $v $rate) }}{{ $rate = $v }}{{ end }}
+{{- end -}}
+{{- if lt $rate 0.0 }}{{ $rate = 0.0 }}{{ end -}}
+{{- $dest := slice }}{{ range $countries }}{{ $dest = $dest | append (dict "@type" "DefinedRegion" "addressCountry" .) }}{{ end -}}
+{{- $shipping := dict "@type" "OfferShippingDetails" "shippingRate" (dict "@type" "MonetaryAmount" "value" (printf "%.2f" $rate) "currency" $currency) "shippingDestination" $dest -}}
+{{- $returns := dict "@type" "MerchantReturnPolicy" "applicableCountry" $countries "returnPolicyCategory" "https://schema.org/MerchantReturnFiniteReturnWindow" "merchantReturnDays" (int ($c.shop.returnDays | default 14)) "returnMethod" "https://schema.org/ReturnByMail" "returnFees" (cond (eq $c.shop.returnShippingPaidBy "seller") "https://schema.org/FreeReturn" "https://schema.org/ReturnShippingFees") -}}
+{{- return (dict "shippingDetails" $shipping "hasMerchantReturnPolicy" $returns) -}}

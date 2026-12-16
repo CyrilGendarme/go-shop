@@ -1,8 +1,11 @@
 {{- /* JSON-LD Product (with Offer) for a product page, as a dict to add to a @graph or jsonify alone.
-       dict: page, description, org (an @id dict for the seller, optional). */ -}}
+       dict: page, description, org (an @id dict for the seller, optional).
+       The Offer carries shippingDetails and hasMerchantReturnPolicy (shop/schema-merchant.html). */ -}}
 {{- $p := .page -}}
+{{- $currency := ($p.Params.currency | default (partialCached "shop/config.html" "c").shop.currency) | upper -}}
 {{- $imgs := slice }}{{ range $p.Params.images }}{{ $imgs = $imgs | append (absURL .) }}{{ end -}}
-{{- $offer := dict "@type" "Offer" "url" $p.Permalink "price" (printf "%.2f" (float $p.Params.price)) "priceCurrency" (($p.Params.currency | default (partialCached "shop/config.html" "c").shop.currency) | upper) "availability" (cond (partial "shop/sold-out.html" $p) "https://schema.org/OutOfStock" "https://schema.org/InStock") "itemCondition" "https://schema.org/NewCondition" -}}
+{{- $offer := dict "@type" "Offer" "url" $p.Permalink "price" (printf "%.2f" (float $p.Params.price)) "priceCurrency" $currency "availability" (cond (partial "shop/sold-out.html" $p) "https://schema.org/OutOfStock" "https://schema.org/InStock") "itemCondition" "https://schema.org/NewCondition" -}}
+{{- $offer = merge $offer (partial "shop/schema-merchant.html" $currency) -}}
 {{- with .org }}{{ $offer = merge $offer (dict "seller" .) }}{{ end -}}
 {{- $prod := dict "@type" "Product" "@id" (print $p.Permalink "#product") "name" $p.Title "description" (.description | default $p.Description) "image" $imgs "sku" $p.Params.sku "brand" (dict "@type" "Brand" "name" site.Title) "offers" $offer -}}
 {{- return $prod -}}

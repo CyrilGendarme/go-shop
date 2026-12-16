@@ -10,7 +10,7 @@
   {{- if gt (len $imgs) 1 }}
   <ol class="shop-gallery__thumbs">
     {{- range $i, $img := $imgs }}
-    <li><a href="#img-{{ $i }}" data-thumb="{{ $i }}"><img src="{{ $img }}" alt="" width="80" height="80" loading="lazy"></a></li>
+    <li><a href="#img-{{ $i }}" data-thumb="{{ $i }}"><img src="{{ $img }}" alt="{{ $.Title }} - {{ add $i 1 }}" width="80" height="80" loading="lazy"></a></li>
     {{- end }}
   </ol>
   {{- end }}
