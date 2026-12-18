@@ -141,23 +141,44 @@
 .shop-form-model { border-left: 3px solid var(--shop-line); margin: 12px 0; padding: 4px 16px; color: var(--shop-muted); }
 .shop-footer-links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
 
-/* cookie consent (bottom bar) */
-.shop-consent { position: fixed; z-index: 1000; inset: auto 0 0 0; padding: 16px 20px; background: var(--shop-consent-bg); color: var(--shop-consent-text);
-  border-top: 1px solid var(--shop-line); box-shadow: 0 -12px 32px rgba(0, 0, 0, .12); }
-.shop-consent__inner { max-width: var(--shop-max); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: center; }
-.shop-consent h2 { margin: 0 0 4px; font-size: 1.05em; }
-.shop-consent p { margin: 0; font-size: .9em; }
-.shop-consent__choices { margin-top: 12px; display: grid; gap: 8px; font-size: .9em; }
-.shop-consent__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.shop-consent .shop-button { padding: 8px 16px; }
+/* cookie consent (bottom bar). Isolated from site typography: themes often set colours,
+   line-height, letter-spacing or uppercase on h2/p/a/button, which broke the bar
+   (black title on a black bar, 2x line-height on phones). Theme it with
+   --shop-consent-bg / --shop-consent-text / --shop-consent-font. */
+.shop-consent { position: fixed; z-index: 1000; inset: auto 0 0 0; box-sizing: border-box;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--shop-consent-bg); color: var(--shop-consent-text);
+  border-top: 1px solid var(--shop-line); box-shadow: 0 -12px 32px rgba(0, 0, 0, .12);
+  font-family: var(--shop-consent-font, inherit); font-size: 14px; line-height: 1.5; letter-spacing: normal; text-transform: none; text-align: left; }
+.shop-consent *, .shop-consent *::before, .shop-consent *::after { box-sizing: border-box; }
+.shop-consent__inner { max-width: var(--shop-max); margin: 0 auto; display: flex; align-items: center; gap: 12px 32px; }
+.shop-consent__copy { flex: 1 1 auto; min-width: 0; }
+.shop-consent h2, .shop-consent p, .shop-consent label, .shop-consent small, .shop-consent strong {
+  color: inherit; font-family: inherit; line-height: inherit; letter-spacing: inherit; text-transform: none; text-align: inherit; background: none; padding: 0; border: 0; }
+.shop-consent h2 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+.shop-consent p { margin: 0; font-size: 14px; }
+.shop-consent a { color: inherit; font: inherit; letter-spacing: inherit; text-transform: none; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.shop-consent a:hover, .shop-consent a:focus-visible { text-decoration-thickness: 2px; }
+.shop-consent__choices { margin-top: 10px; display: grid; gap: 8px; font-size: 13px; }
+.shop-consent__actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.shop-consent .shop-button { margin: 0; min-width: 96px; min-height: 40px; padding: 9px 18px; font-family: inherit; font-size: 14px; font-weight: 600;
+  line-height: 1.2; letter-spacing: .02em; text-transform: none; border-color: currentColor; }
+.shop-consent .shop-button:not(.shop-button--ghost) { background: var(--shop-consent-text); color: var(--shop-consent-bg); border-color: var(--shop-consent-text); }
+.shop-consent .shop-button--ghost { background: transparent; color: inherit; }
+.shop-consent .shop-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .shop-consent { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); font-size: 13px; line-height: 1.45; }
+  .shop-consent__inner { flex-direction: column; align-items: stretch; gap: 10px; }
+  .shop-consent h2 { font-size: 14px; }
+  .shop-consent p { font-size: 13px; }
+  .shop-consent__actions { justify-content: stretch; }
+  .shop-consent .shop-button { flex: 1 1 0; }
+}
 [data-consent-embed] { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--shop-soft); }
 .shop-embed__frame { width: 100%; height: 100%; border: 0; }
 
 @media (max-width: 860px) {
   .shop-product__top, .shop-two { grid-template-columns: 1fr; gap: 24px; }
   .shop-summary { position: static; order: -1; }
-  .shop-consent__inner { grid-template-columns: 1fr; }
-  .shop-consent__actions { justify-content: flex-start; }
   .shop-form__row { grid-template-columns: 1fr; }
   .shop-filters__sort { margin-left: 0; }
 }
