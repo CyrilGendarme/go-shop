@@ -138,6 +138,13 @@ shopStatus_failed = "Betalningen misslyckades"
 shopStatus_refunded = "Återbetald"
 shopStatus_partially_refunded = "Delvis återbetald"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "Kommer snart"
+shopSoonNote = "Snart kan du beställa online."
+shopSoonText = "Vi håller på att ställa in betalning online. Du kan redan titta på våra produkter, och snart kan du beställa."
+shopSoonBack = "Se produkterna"
+shopSoonContact = "Har du en fråga så länge? Skriv till oss:"
+
 [shopItems]
 one = "%d vara"
 other = "%d varor"

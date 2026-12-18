@@ -1,6 +1,7 @@
 {{- /*
   go-shop pages, generated in every language of the site from shop.yaml:
-  shop index, cart, delivery, payment, thank-you, legal pages, and one page per
+  shop index, cart, delivery, payment, thank-you, legal pages, "coming soon"
+  (where the cart redirects while no payment provider is configured), and one page per
   category / collection / tag of catalog.*. Set pages.<key>: false in shop.yaml
   to skip one (and write your own), or give a slug per language.
   Templates: layouts/shop/<layout>.html (override them in the site).
@@ -21,6 +22,7 @@
     "shipping" (dict "layout" "legal"    "params" dict)
     "withdraw" (dict "layout" "withdraw" "params" dict)
     "track"    (dict "layout" "track"    "params" $noindex)
+    "soon"     (dict "layout" "soon"     "params" $noindex)
 -}}
 {{- range hugo.Sites -}}
   {{- $site := . -}}

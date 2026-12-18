@@ -250,6 +250,24 @@ The delivery page has a coupon field (`checkout.coupons: false` hides it). The d
 
 AliExpress needs a phone number: set `checkout.requirePhone: true`. Failures show on the order and send `supplier.failed`.
 
+## Shop closed until payments are set up
+
+While the server has no payment provider (no `STRIPE_*` and no `PAYPAL_*` keys), the
+shop runs in "coming soon" mode and the site stays online as a catalog:
+
+- the cart, delivery and payment pages (catalog.json `pages`, so a site's own cart page
+  too) answer `302` to the "coming soon" page (page key `soon`, e.g. `/fr/boutique-bientot/`,
+  layout `shop/soon.html`; falls back to the shop page);
+- every HTML page gets `<script src="/api/shop/closed.js">`, which disables the
+  add-to-cart forms (`[data-shop-add]`, a site's own `[data-add-to-cart]`, or any form
+  marked `data-shop-closed-form`), labels the button "Coming soon" (`shopSoonButton`)
+  and adds `shopSoonNote` under it; `<html>` gets `data-shop-closed` for site CSS;
+- `POST /api/shop/checkout` answers 503; `GET /api/shop/status` gives `{"open": false}`.
+
+Add the Stripe or PayPal keys and restart the server: everything opens again, no rebuild.
+`SHOP_CLOSED=1` (or `Config.Closed`) keeps the shop closed even with keys; `SHOP_CLOSED=0`
+opens it without keys (tests). Texts: i18n `shopSoon*`, titles/slugs `soon` in shop.yaml.
+
 ## EU compliance
 
 What go-shop does for EU consumer law (checked December 2026). It is not legal advice: have your texts checked for your country and activity.

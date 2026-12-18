@@ -138,6 +138,13 @@ shopStatus_failed = "Platba selhala"
 shopStatus_refunded = "Vráceno"
 shopStatus_partially_refunded = "Částečně vráceno"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "Již brzy"
+shopSoonNote = "Objednávky online spustíme již brzy."
+shopSoonText = "Právě zprovozňujeme platby online. Naše produkty si už můžete prohlédnout, objednávky spustíme již brzy."
+shopSoonBack = "Prohlédnout produkty"
+shopSoonContact = "Máte zatím dotaz? Napište nám:"
+
 [shopItems]
 one = "%d položka"
 few = "%d položky"

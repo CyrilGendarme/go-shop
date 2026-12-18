@@ -238,6 +238,10 @@ func clean(a *orders.Address) {
 
 // handleCheckout: POST the delivery form → a draft order and the payment SKU.
 func (s *Shop) handleCheckout(w http.ResponseWriter, r *http.Request) {
+	if s.closed {
+		writeErr(w, http.StatusServiceUnavailable, "the shop is not open yet")
+		return
+	}
 	var in cartIn
 	if !decode(w, r, &in) {
 		return

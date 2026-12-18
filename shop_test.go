@@ -33,7 +33,8 @@ func newShop(t *testing.T) (*Shop, *[]shopmail.Message) {
 		os.WriteFile(filepath.Join(dir, lang, "catalog.json"), []byte(strings.Replace(strings.Replace(strings.Replace(testCatalog, "%s", lang, 1), "%s", lang, 1), "%s", name, 1)), 0o644)
 	}
 	var sent []shopmail.Message
-	s, err := New(Config{Dir: dir, DataDir: t.TempDir(), Languages: []string{"fr", "en"}, Orders: orders.NewMemStore(), Logger: log.New(io.Discard, "", 0),
+	open := false // no payment keys in tests: keep the shop open
+	s, err := New(Config{Dir: dir, DataDir: t.TempDir(), Languages: []string{"fr", "en"}, Orders: orders.NewMemStore(), Closed: &open, Logger: log.New(io.Discard, "", 0),
 		Mail: shopmail.SenderFunc(func(m shopmail.Message) error { sent = append(sent, m); return nil })})
 	if err != nil {
 		t.Fatal(err)

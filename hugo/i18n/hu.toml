@@ -138,6 +138,13 @@ shopStatus_failed = "Sikertelen fizetés"
 shopStatus_refunded = "Visszatérítve"
 shopStatus_partially_refunded = "Részben visszatérítve"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "Hamarosan"
+shopSoonNote = "Az online rendelés hamarosan indul."
+shopSoonText = "Most állítjuk be az online fizetést. Termékeinket már böngészheted, a rendelés hamarosan indul."
+shopSoonBack = "Termékek megtekintése"
+shopSoonContact = "Kérdésed van addig is? Írj nekünk:"
+
 [shopItems]
 one = "%d termék"
 other = "%d termék"

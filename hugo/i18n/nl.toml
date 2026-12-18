@@ -139,6 +139,13 @@ shopStatus_failed = "Betaling mislukt"
 shopStatus_refunded = "Terugbetaald"
 shopStatus_partially_refunded = "Deels terugbetaald"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "Binnenkort beschikbaar"
+shopSoonNote = "Online bestellen kan binnenkort."
+shopSoonText = "We zijn de online betaling aan het instellen. Je kunt onze producten al bekijken: bestellen kan binnenkort."
+shopSoonBack = "Bekijk de producten"
+shopSoonContact = "Een vraag in de tussentijd? Mail ons:"
+
 [shopItems]
 one = "%d artikel"
 other = "%d artikelen"

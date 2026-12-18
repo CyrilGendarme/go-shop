@@ -138,6 +138,13 @@ shopStatus_failed = "Maksu epäonnistui"
 shopStatus_refunded = "Hyvitetty"
 shopStatus_partially_refunded = "Osittain hyvitetty"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "Tulossa pian"
+shopSoonNote = "Verkkotilaukset avautuvat pian."
+shopSoonText = "Otamme parhaillaan käyttöön verkkomaksut. Voit jo selata tuotteitamme, ja tilaaminen avautuu pian."
+shopSoonBack = "Selaa tuotteita"
+shopSoonContact = "Kysyttävää sillä välin? Kirjoita meille:"
+
 [shopItems]
 one = "%d tuote"
 other = "%d tuotetta"

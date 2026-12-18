@@ -138,6 +138,13 @@ shopStatus_failed = "Plată eșuată"
 shopStatus_refunded = "Rambursată"
 shopStatus_partially_refunded = "Rambursată parțial"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "În curând"
+shopSoonNote = "Comenzile online se deschid în curând."
+shopSoonText = "Configurăm plata online. Poți deja să ne răsfoiești produsele, iar comenzile se deschid în curând."
+shopSoonBack = "Vezi produsele"
+shopSoonContact = "Ai o întrebare până atunci? Scrie-ne:"
+
 [shopItems]
 one = "%d produs"
 few = "%d produse"

@@ -66,7 +66,7 @@ func mgmtShop(t *testing.T, mutate func(*Config)) (*Shop, *mailbox) {
 	}
 	mb := &mailbox{}
 	no := false
-	cfg := Config{Dir: dir, DataDir: t.TempDir(), Languages: []string{"en", "fr"}, Orders: orders.NewMemStore(), Logger: log.New(io.Discard, "", 0),
+	cfg := Config{Dir: dir, DataDir: t.TempDir(), Languages: []string{"en", "fr"}, Orders: orders.NewMemStore(), Closed: new(bool), Logger: log.New(io.Discard, "", 0),
 		Mail: mb, AdminPassword: "secret-pass", APIKeys: []string{"key-123"}, AutoFulfil: &no, SupplierSync: -1}
 	if mutate != nil {
 		mutate(&cfg)

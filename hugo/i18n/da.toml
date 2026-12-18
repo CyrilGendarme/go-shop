@@ -138,6 +138,13 @@ shopStatus_failed = "Betaling mislykkedes"
 shopStatus_refunded = "Refunderet"
 shopStatus_partially_refunded = "Delvist refunderet"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "Kommer snart"
+shopSoonNote = "Snart kan du bestille online."
+shopSoonText = "Vi er ved at sætte onlinebetaling op. Du kan allerede se vores produkter, og snart kan du bestille."
+shopSoonBack = "Se produkterne"
+shopSoonContact = "Har du et spørgsmål imens? Skriv til os:"
+
 [shopItems]
 one = "%d vare"
 other = "%d varer"

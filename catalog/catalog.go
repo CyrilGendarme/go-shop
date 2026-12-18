@@ -102,6 +102,7 @@ type File struct {
 	Shop     Info               `json:"shop"`
 	Shipping Shipping           `json:"shipping"`
 	Pages    map[string]string  `json:"pages"` // cart, delivery, payment, thanks… → absolute URL
+	Texts    map[string]string  `json:"texts,omitempty"` // site strings the server needs (e.g. soon_button)
 	Checkout CheckoutRules      `json:"checkout"`
 	Products map[string]Product `json:"products"`
 }

@@ -109,6 +109,10 @@ type Config struct {
 	// (default env SHOP_CONTENT_GIT=1).
 	ContentGit bool
 
+	// Closed forces the "coming soon" mode on (true) or off (false). nil: closed
+	// while no payment provider is configured (env SHOP_CLOSED=1/0 overrides).
+	Closed *bool
+
 	// Stripe / PayPal clients; nil means "read the environment" (STRIPE_*, PAYPAL_*).
 	Stripe *stripe.Client
 	PayPal *paypal.Client
@@ -127,6 +131,7 @@ type Shop struct {
 	Catalog  *catalog.Catalog
 	Orders   orders.Store
 	Payments bool // false when no provider is configured
+	closed   bool // "coming soon": no cart, no checkout (see closed.go)
 
 	Inventory  *inventory.Store
 	Coupons    *coupons.Store
@@ -219,6 +224,8 @@ func New(cfg Config) (*Shop, error) {
 	mux.HandleFunc(cfg.APIPrefix+"/checkout", s.handleCheckout)
 	mux.HandleFunc(cfg.APIPrefix+"/orders/", s.handleOrder)
 	mux.HandleFunc(cfg.APIPrefix+"/withdraw", s.handleWithdraw)
+	mux.HandleFunc(cfg.APIPrefix+"/status", s.handleStatus)
+	mux.HandleFunc(cfg.APIPrefix+"/closed.js", s.handleClosedJS)
 
 	st, pp := cfg.Stripe, cfg.PayPal
 	if st == nil {
@@ -238,6 +245,10 @@ func New(cfg Config) (*Shop, error) {
 		s.Payments = true
 		mux.Handle(cfg.PaymentsPrefix+"/", h)
 	}
+	s.closed = closedFromEnv(s.Payments, cfg.Closed)
+	if s.closed {
+		logger.Printf("shop: closed (coming soon): add-to-cart disabled, cart and checkout pages redirect; configure STRIPE_* or PAYPAL_* to open it")
+	}
 
 	if cfg.ContactPath != "-" {
 		cc := cfg.Contact
@@ -252,7 +263,7 @@ func New(cfg Config) (*Shop, error) {
 		}
 		mux.Handle(cfg.ContactPath, contact.Handler(cc))
 	}
-	mux.Handle("/", site.Handler(site.Config{Dir: cfg.Dir, Languages: cfg.Languages, DefaultLang: cfg.DefaultLang}))
+	mux.Handle("/", s.closedSite(site.Handler(site.Config{Dir: cfg.Dir, Languages: cfg.Languages, DefaultLang: cfg.DefaultLang})))
 	s.Handler = site.SecurityHeaders(mux)
 	s.startBackground()
 	return s, nil

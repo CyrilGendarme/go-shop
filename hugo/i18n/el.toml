@@ -138,6 +138,13 @@ shopStatus_failed = "Η πληρωμή απέτυχε"
 shopStatus_refunded = "Επιστράφηκαν χρήματα"
 shopStatus_partially_refunded = "Μερική επιστροφή χρημάτων"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "Σύντομα διαθέσιμο"
+shopSoonNote = "Οι online παραγγελίες ξεκινούν σύντομα."
+shopSoonText = "Ρυθμίζουμε τις online πληρωμές. Μπορείτε ήδη να δείτε τα προϊόντα μας και σύντομα θα μπορείτε να παραγγείλετε."
+shopSoonBack = "Δείτε τα προϊόντα"
+shopSoonContact = "Έχετε κάποια ερώτηση στο μεταξύ; Γράψτε μας:"
+
 [shopItems]
 one = "%d προϊόν"
 other = "%d προϊόντα"

@@ -1,0 +1,15 @@
+{{- /* "Shop coming soon": the cart, delivery and payment pages redirect here while
+       the shop server has no payment provider configured (see closed.go). */ -}}
+{{ define "main" }}
+{{- $c := partialCached "shop/config.html" "c" -}}
+<article class="shop-page shop-soon">
+  <h1 class="shop-page__title">{{ .Title }}</h1>
+  <p class="shop-soon__text">{{ i18n "shopSoonText" }}</p>
+  {{- with partial "shop/url.html" "shop" }}
+  <p class="shop-soon__actions"><a class="shop-button" href="{{ . }}">{{ i18n "shopSoonBack" }}</a></p>
+  {{- end }}
+  {{- with ($c.company | default dict).email }}
+  <p class="shop-soon__contact">{{ i18n "shopSoonContact" }} <a href="mailto:{{ . }}">{{ . }}</a></p>
+  {{- end }}
+</article>
+{{ end }}

@@ -138,6 +138,13 @@ shopStatus_failed = "Pago fallido"
 shopStatus_refunded = "Reembolsado"
 shopStatus_partially_refunded = "Reembolsado en parte"
 
+# Shop closed ("coming soon", no payment provider yet)
+shopSoonButton = "Próximamente"
+shopSoonNote = "Muy pronto podrás pedir en línea."
+shopSoonText = "Estamos configurando el pago en línea. Ya puedes ver nuestros productos: muy pronto podrás hacer tu pedido."
+shopSoonBack = "Ver los productos"
+shopSoonContact = "¿Alguna pregunta mientras tanto? Escríbenos:"
+
 [shopItems]
 one = "%d artículo"
 other = "%d artículos"
