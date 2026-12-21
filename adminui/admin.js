@@ -33,9 +33,10 @@ const run = (fn) => async (...a) => { try { await fn(...a); } catch (e) { if (e.
 // dialog(title, fieldsHTML, okLabel) → FormData or null
 function dialog(title, html, ok = 'Save', danger) {
   const d = $('#dialog'); const f = $('#dialog-form');
-  f.innerHTML = `<h2>${esc(title)}</h2><div class="form">${html}</div><div class="actions"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok">${esc(ok)}</button></div>`;
+  f.innerHTML = `<h2>${esc(title)}</h2><div class="form">${html}</div><div class="actions"><button type="button" class="btn" value="cancel">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok">${esc(ok)}</button></div>`;
   return new Promise((resolve) => {
     d.onclose = () => resolve(d.returnValue === 'ok' ? new FormData(f) : null);
+    $('[value=cancel]', f).onclick = () => d.close('cancel'); // not a submit button: Enter confirms
     d.returnValue = ''; d.showModal(); $('input, select, textarea', f)?.focus();
   });
 }

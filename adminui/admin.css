@@ -160,3 +160,30 @@ a.build.warn { color: var(--warn); }
 dialog details summary { cursor: pointer; color: var(--accent); }
 .opt .btn { justify-self: start; align-self: end; }
 a.chip { text-decoration: none; }
+
+/* visual editor of the page text (richtext.js) */
+.rt-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .88rem; color: var(--muted); margin-bottom: .25rem; }
+.rt-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.rt-switch button { font: inherit; border: 0; background: var(--panel); color: var(--ink); padding: .2rem .7rem; cursor: pointer; }
+.rt-switch button.on { background: var(--ink); color: var(--bg); }
+.rt-box { border: 1px solid var(--line); border-radius: 8px; }
+.rt-box:focus-within { border-color: var(--accent); }
+.rt-bar { display: flex; flex-wrap: wrap; gap: .15rem; align-items: center; padding: .3rem; border-bottom: 1px solid var(--line); background: var(--soft); border-radius: 8px 8px 0 0; position: sticky; top: 0; z-index: 2; }
+.rt-bar button { font: inherit; font-size: .88rem; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--ink); min-width: 2rem; padding: .25rem .5rem; cursor: pointer; }
+.rt-bar button:hover { border-color: var(--line); background: var(--panel); }
+.rt-bar button.on { background: var(--panel); border-color: var(--accent); }
+.rt-bar select { font-size: .88rem; padding: .2rem .4rem; }
+.rt-sep { width: 1px; height: 1.2rem; background: var(--line); margin: 0 .25rem; }
+.rt-area { min-height: 14rem; max-height: 70vh; overflow: auto; padding: .8rem 1rem; outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.rt-area > :first-child { margin-top: 0; }
+.rt-area > :last-child { margin-bottom: 0; }
+.rt-area p, .rt-area ul, .rt-area ol { margin: 0 0 .8rem; }
+.rt-area h1, .rt-area h2 { font-size: 1.35rem; margin: 1.2rem 0 .5rem; }
+.rt-area h3, .rt-area h4, .rt-area h5, .rt-area h6 { font-size: 1.1rem; margin: 1rem 0 .4rem; }
+.rt-area blockquote { margin: 0 0 .8rem; padding-left: 1rem; border-left: 3px solid var(--line); }
+.rt-area img { max-width: min(100%, 320px); height: auto; border-radius: 6px; }
+.rt-area a { color: var(--accent); text-decoration: underline; }
+.rt-area td, .rt-area th { border: 1px solid var(--line); }
+.rt-fixed { display: inline-block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; background: var(--soft); border: 1px dashed var(--muted); border-radius: 6px; padding: .2rem .5rem; }
+textarea.rt-code { border: 0; border-radius: 8px; display: block; }
+[hidden].rt-bar, [hidden].rt-area, textarea.rt-code[hidden] { display: none; }

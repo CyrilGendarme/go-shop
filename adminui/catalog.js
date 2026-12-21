@@ -155,12 +155,23 @@ routes.product = async (key) => {
     return `<div class="form"><div class="form cols"><label>Title <input data-l="title" value="${esc(t.title)}" ${l === defLang() ? 'required' : ''} placeholder="${t.missing ? 'Leave empty to skip this language' : ''}"></label>
       <label>Address (slug) <input data-l="slug" value="${esc(t.slug)}" placeholder="from the title" pattern="[\\p{Ll}\\p{Lo}0-9][\\p{Ll}\\p{Lo}0-9._\\-]*"></label></div>
       <label>Short description <small>(search engines and product cards)</small><textarea data-l="description" rows="2">${esc(t.description)}</textarea></label>
-      <label>Page text <small>(Markdown${t.path && /\.html?$/.test(t.path) ? ' or HTML' : ''})</small><textarea data-l="body" rows="12" class="code">${esc(t.body)}</textarea></label>
+      <div id="bodytext" class="rt"></div>
       ${t.path ? `<p class="muted">File: <code>${esc(t.path)}</code>${t.url ? ` · address <code>${esc(t.url)}</code>` : ''}</p>` : '<p class="muted">New page in this language.</p>'}
       ${l !== defLang() && P.options.length ? `<h3>Options in this language</h3>${P.options.map((o, i) => {
         const x = (o.tr || {})[l] || { name: '', values: [] };
         return `<div class="form cols"><label>${esc(o.name)} → <input data-otr="${i}" data-f="name" value="${esc(x.name)}" placeholder="${esc(o.name)}"></label><label>Values (${esc(o.values.join(', '))}) <input data-otr="${i}" data-f="values" value="${esc((x.values || []).join(', '))}" placeholder="${esc(o.values.join(', '))}"></label></div>`;
       }).join('')}` : ''}</div>`;
+  };
+  const mountText = () => { const t = P.langs[tab]; RT.mount($('#bodytext'), t.body || '', { path: t.path || '', lang: tab, upload, onchange: (v) => { t.body = v; dirty = true; } }); };
+  const showTab = () => { rerender('#langtab', langTab(tab)); mountText(); };
+  const upload = async (files) => {
+    const fd = new FormData(); for (const f of files) fd.append('file', f);
+    toast('Uploading…');
+    const r = await fetch(API + '/site/media', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Shop-Admin': '1' } });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(out.error || r.statusText);
+    toast(out.length + ' image(s) added'); if (SITE?.build?.mode !== 'git') changed();
+    return out.map((m) => m.url);
   };
   const termBox = (kind) => {
     const field = KINDS[kind][1];
@@ -212,6 +223,7 @@ routes.product = async (key) => {
 
   const form = $('#pf');
   const rerender = (sel, html) => { $(sel).innerHTML = html; };
+  mountText();
   const readVariants = () => {
     const rows = $$('#variants tr[data-combo]');
     if (!rows.length) return;
@@ -240,7 +252,7 @@ routes.product = async (key) => {
   });
   form.addEventListener('click', run(async (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.tab) { tab = b.dataset.tab; $$('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); rerender('#langtab', langTab(tab)); return; }
+    if (b.dataset.tab) { tab = b.dataset.tab; $$('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); showTab(); return; }
     if (b.dataset.img) {
       const i = +b.dataset.i; const a = P.images;
       if (b.dataset.img === 'del') a.splice(i, 1); else { const j = b.dataset.img === 'left' ? i - 1 : i + 1; [a[i], a[j]] = [a[j], a[i]]; }
@@ -274,12 +286,7 @@ routes.product = async (key) => {
   }));
   $('#images').addEventListener('change', run(async (e) => {
     if (e.target.id !== 'upload' || !e.target.files.length) return;
-    const fd = new FormData(); for (const f of e.target.files) fd.append('file', f);
-    toast('Uploading…');
-    const r = await fetch(API + '/site/media', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Shop-Admin': '1' } });
-    const out = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(out.error || r.statusText);
-    P.images.push(...out.map((m) => m.url)); dirty = true; rerender('#images', imagesHTML()); rerender('#variants', variantRows()); toast(out.length + ' image(s) added'); if (SITE?.build?.mode !== 'git') changed();
+    P.images.push(...await upload(e.target.files)); dirty = true; rerender('#images', imagesHTML()); rerender('#variants', variantRows());
   }));
   form.addEventListener('submit', run(async (e) => {
     e.preventDefault();
