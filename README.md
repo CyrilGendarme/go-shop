@@ -176,6 +176,7 @@ You can also skip writing Go entirely: `go run github.com/CyrilGendarme/go-shop/
 | `SHOP_DATA_DIR`, `SHOP_SECRET` | Stock, coupons, webhooks, mappings; signing secret for tracking links (generated and stored if unset). |
 | `SHOP_WEBHOOKS` | Extra webhook endpoints, `url\|secret\|events;…`. |
 | `SHOP_SITE_DIR`, `SHOP_BUILD_CMD`, `SHOP_MEDIA_DIR`, `SHOP_CONTENT_GIT` | Product and collection editor: site source (default: the parent of `-dir` when it holds a Hugo config; `-` turns it off), build command (default `hugo --gc --minify` when installed; `-` = none), upload folder under `static/`, git commit after each publish. |
+| `SHOP_GIT_REPO`, `SHOP_GIT_KEY`, `SHOP_GIT_BRANCH`, `SHOP_GIT_DIR`, `SHOP_DEPLOYED_FILE` | Editor on a server without the site source: repository to publish to (`git@github.com:owner/site.git`), SSH deploy key with write access, branch (default `main`), local clone (default `site-source`), file holding the live commit (default `deployed-sha`). |
 | `SHOP_INVOICE_PREFIX`, `SHOP_LOW_STOCK` | Invoice number prefix, low-stock threshold. |
 | `ALIEXPRESS_APP_KEY`, `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_AUTO_PAY`, `ALIEXPRESS_PAY_CURRENCY`, `ALIEXPRESS_ORDER_MEMO`, `SHOP_AUTO_FULFIL`, `SHOP_SUPPLIER_SYNC` | Dropshipping. |
 
@@ -210,6 +211,12 @@ The admin panel edits the shop itself, in every language:
 It writes the Hugo source: the product pages under `content/` (YAML front matter edited in place: other keys, quoting and flow lists are kept; new pages follow the folder, extension and `url` pattern of the existing ones) and only the `catalog:` block of `shop.yaml`. A site that keeps its categories, collections or tags as pages (`content/<lang>/shop-categories/`, `shop-collections/`, `shop-tags/`) has those pages edited instead, following their `url`, `type` and id key. Uploads go to `static/images/shop/`. Deleted pages move to `$SHOP_DATA_DIR/trash/`. A moment after each change the server runs the build (`hugo --gc --minify`) and reloads the catalog; the menu shows "Publishing…" then "Site: up to date", and **Site** shows the build log.
 
 So the server needs the site source and Hugo: run it next to the site (its `-dir` is the site's `public`) or set `SHOP_SITE_DIR`. With `SHOP_CONTENT_GIT=1` each publish is committed in the site's repository (push it from there, or the next deploy overwrites the changes).
+
+#### Editing on a server without the site source
+
+When a CI job builds the site and the server only receives `public/`, set `SHOP_GIT_REPO` (and `SHOP_GIT_KEY`, a deploy key of that repository with write access). The server needs `git`, not Hugo. It keeps a shallow clone in `site-source/`, commits each change about 10 seconds after the last one, rebases on what was pushed from elsewhere and pushes; the repository's CI then deploys. If the same lines changed on both sides, the admin's version wins and the other stays in the git history. When GitHub cannot be reached the change stays in the clone and is sent again later, also after a restart. Uploaded images go with the next saved product.
+
+To show when a change is live, the deploy writes the commit it put online next to the server before restarting it: `echo $GITHUB_SHA > deployed-sha`. `deploy/connect-github.sh` makes the keys and sets the variables on the VPS. Other modules can write to the same clone and publish through `Shop.SiteRepo()` (go-blog's posting API).
 
 ### Order API (for other systems)
 

@@ -159,3 +159,15 @@ func TestUpload(t *testing.T) {
 		t.Fatalf("list: %v", l)
 	}
 }
+
+func TestForeignLanguageFolder(t *testing.T) {
+	s := site(t)
+	write(t, s.Dir, "content/ro/produse/vaza.md", "---\ntitle: Vaza\nurl: /ro/produs/vaza/\nsku: vase\nprice: 1\ntranslationKey: product-vase\n---\n")
+	p, err := s.Save("", &Product{SKU: "lamp", Price: 40, Langs: map[string]*Translation{"en": {Title: "Lamp"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, s.Dir, p.Langs["en"].Path); !strings.Contains(got, "url: /en/product/lamp/") {
+		t.Errorf("url copied from a language the site does not have:\n%s", got)
+	}
+}

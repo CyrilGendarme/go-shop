@@ -10,7 +10,7 @@ const tr = (m, l = defLang()) => (m ? m[l] || m['*'] || Object.values(m)[0] || '
 let SITE = null; // {dir, languages, build}
 
 function editorOff() {
-  view.innerHTML = `<h1>Products</h1><div class="notice">Product editing is off on this server. Run the shop server next to the Hugo site (its <code>public</code> folder is the site's) or set <code>SHOP_SITE_DIR</code> to the site folder. Install <code>hugo</code> on the server (or set <code>SHOP_BUILD_CMD</code>) so changes are published automatically.</div>`;
+  view.innerHTML = `<h1>Products</h1><div class="notice">Product editing is off on this server. Run the shop server next to the Hugo site (its <code>public</code> folder is the site's) or set <code>SHOP_SITE_DIR</code> to the site folder. A server that only gets the built site can publish through GitHub: set <code>SHOP_GIT_REPO</code>. Install <code>hugo</code> on the server (or set <code>SHOP_BUILD_CMD</code>) so changes are published automatically.</div>`;
 }
 async function site() {
   if (!ME.editor) return null;
@@ -20,11 +20,24 @@ async function site() {
 }
 
 /* ---------------- build status ---------------- */
+const late = (b) => Date.now() - new Date(b.commit_at) > 15 * 60e3;
+// The state of a site published through GitHub: [text, class].
+function gitState(b) {
+  if (b.error) return [b.ready ? 'not published' : 'GitHub not connected', 'bad'];
+  if (!b.ready) return ['fetching files…', 'busy'];
+  if (b.running || b.pending) return ['saving…', 'busy'];
+  if (b.live) return ['up to date', 'ok'];
+  if (!b.tracked) return ['saved', 'ok'];
+  return late(b) ? ['deploy late or failed', 'bad'] : ['going live…', 'busy'];
+}
+const waiting = (b) => b.running || b.pending || (b.mode === 'git' && !b.error && (!b.ready || (b.tracked && !b.live && !late(b))));
 function showBuild(b) {
   const el = $('#build'); if (!el || !b) return;
   el.hidden = false;
   el.className = 'build';
-  if (!b.enabled) { el.textContent = b.changes && b.changes.length ? 'Site: rebuild needed' : 'Site: no automatic build'; el.classList.add('warn'); }
+  if (b.mode === 'git') {
+    const [text, cls] = gitState(b); el.textContent = 'Site: ' + text; el.classList.add(cls);
+  } else if (!b.enabled) { el.textContent = b.changes && b.changes.length ? 'Site: rebuild needed' : 'Site: no automatic build'; el.classList.add('warn'); }
   else if (b.running || b.pending) { el.textContent = 'Publishing…'; el.classList.add('busy'); }
   else if (b.error) { el.textContent = 'Site: build failed'; el.classList.add('bad'); }
   else if (b.finished && !String(b.finished).startsWith('0001')) { el.textContent = 'Site: up to date'; el.classList.add('ok'); }
@@ -34,17 +47,30 @@ async function watchBuild() {
   clearTimeout(watchBuild.t);
   try {
     const s = await api('/site/status'); showBuild(s.build);
-    if (s.build.running || s.build.pending) { watchBuild.t = setTimeout(watchBuild, 1500); return; }
-    if (watchBuild.was && s.build.error) toast('The site build failed: open "Site" in the menu for the log.', true);
+    if (waiting(s.build)) { watchBuild.t = setTimeout(watchBuild, s.build.mode === 'git' ? 4000 : 1500); return; }
+    if (watchBuild.was && s.build.mode === 'git' && !s.build.live) toast(s.build.error ? 'Saved here, but not sent to GitHub yet: open "Site" in the menu.' : s.build.tracked ? 'The deploy is late or failed: open "Site" in the menu.' : 'Saved. Live in a few minutes.', !!s.build.error || s.build.tracked);
+    else if (watchBuild.was && s.build.error) toast('The site build failed: open "Site" in the menu for the log.', true);
     else if (watchBuild.was) toast('Published');
     watchBuild.was = false;
-  } catch { /* signed out */ }
+  } catch { if (watchBuild.was) watchBuild.t = setTimeout(watchBuild, 5000); /* signed out, or the server restarts after a deploy */ }
 }
 const changed = () => { watchBuild.was = true; setTimeout(watchBuild, 300); };
 
 routes.publish = async () => {
   const s = await site(); if (!s) return editorOff();
   const b = s.build;
+  if (b.mode === 'git') {
+    const [text, cls] = gitState(b);
+    view.innerHTML = `<h1>Site</h1>
+    <div class="grid g2"><div class="card"><h2>Publishing</h2><dl class="kv"><dt>State</dt><dd><span class="${cls === 'bad' ? 'error' : ''}">${esc(text)}</span></dd>
+    <dt>Last change</dt><dd>${b.commit ? `${esc(date(b.commit_at))} <code>${esc(b.commit.slice(0, 7))}</code>` : '—'}</dd>
+    <dt>Waiting</dt><dd>${(b.changes || []).map(esc).join('<br>') || '—'}</dd></dl>
+    <p class="row mt"><button class="btn primary" id="rebuild">Publish now</button>${b.actions_url ? `<a class="btn" href="${esc(b.actions_url)}" target="_blank" rel="noopener">Deploys on GitHub ↗</a>` : ''}</p></div>
+    <div class="card"><h2>How it works</h2><p class="muted">Every change in Products and Collections is saved to the site's GitHub repository. GitHub then builds the site and puts it online, which takes a few minutes. You can keep working meanwhile. Uploaded images are sent with the next saved product or collection.</p></div></div>
+    ${b.error ? `<div class="card mt"><h2>Error</h2><p class="muted">Your changes are kept on the server and sent again automatically.</p><pre>${esc(b.error)}</pre></div>` : ''}`;
+    $('#rebuild').addEventListener('click', run(async () => { await api('/site/build', { body: {} }); changed(); setTimeout(() => routes.publish(), 2500); }));
+    return;
+  }
   view.innerHTML = `<h1>Site</h1>
   <div class="grid g2"><div class="card"><h2>Publishing</h2><dl class="kv"><dt>Site folder</dt><dd><code>${esc(s.dir)}</code></dd><dt>Catalog file</dt><dd><code>${esc(s.shop_yaml)}</code></dd>
   <dt>Build command</dt><dd>${b.enabled ? `<code>${esc(b.command)}</code>` : '<span class="error">none: install hugo on the server or set SHOP_BUILD_CMD</span>'}</dd>
@@ -253,7 +279,7 @@ routes.product = async (key) => {
     const r = await fetch(API + '/site/media', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Shop-Admin': '1' } });
     const out = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(out.error || r.statusText);
-    P.images.push(...out.map((m) => m.url)); dirty = true; rerender('#images', imagesHTML()); rerender('#variants', variantRows()); toast(out.length + ' image(s) added'); changed();
+    P.images.push(...out.map((m) => m.url)); dirty = true; rerender('#images', imagesHTML()); rerender('#variants', variantRows()); toast(out.length + ' image(s) added'); if (SITE?.build?.mode !== 'git') changed();
   }));
   form.addEventListener('submit', run(async (e) => {
     e.preventDefault();

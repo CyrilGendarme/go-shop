@@ -88,6 +88,7 @@ type page struct {
 var (
 	ErrNotFound = errors.New("not found")
 	slugRe      = regexp.MustCompile(`^[\p{Ll}\p{Lo}0-9][\p{Ll}\p{Lo}0-9._-]*$`)
+	langDirRe   = regexp.MustCompile(`^[a-z]{2}(-[a-zA-Z]{2,4})?$`)
 	skuRe       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 )
 
@@ -104,6 +105,21 @@ func (s *Site) perLangDirs() bool {
 		}
 	}
 	return false
+}
+
+// foreign reports whether a page is in the folder of a language the site does
+// not have (content/ro/… kept from an older version): Hugo does not build it.
+func (s *Site) foreign(rel string) bool {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	if len(parts) < 3 || !langDirRe.MatchString(parts[1]) || !s.perLangDirs() {
+		return false
+	}
+	for _, l := range s.Languages {
+		if parts[1] == l {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Site) langOf(rel string) string {
@@ -145,6 +161,10 @@ func (s *Site) pages() ([]page, error) {
 		if e.IsDir() || !isContent(e.Name()) || strings.HasPrefix(e.Name(), "_") {
 			return nil
 		}
+		rel, _ := filepath.Rel(s.Dir, p)
+		if s.foreign(rel) {
+			return nil
+		}
 		b, err := os.ReadFile(p)
 		if err != nil {
 			return err
@@ -154,7 +174,6 @@ func (s *Site) pages() ([]page, error) {
 			return nil
 		}
 		info, _ := e.Info()
-		rel, _ := filepath.Rel(s.Dir, p)
 		pg := page{lang: s.langOf(rel), rel: filepath.ToSlash(rel), doc: doc}
 		if info != nil {
 			pg.mod = info.ModTime()

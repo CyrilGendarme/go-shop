@@ -582,7 +582,7 @@ func (s *Site) termPages(kind string) ([]termPage, error) {
 		}
 		rel, _ := filepath.Rel(s.Dir, p)
 		rel = filepath.ToSlash(rel)
-		if !strings.Contains("/"+rel, "/"+sec+"/") {
+		if !strings.Contains("/"+rel, "/"+sec+"/") || s.foreign(rel) {
 			return nil
 		}
 		b, err := os.ReadFile(p)

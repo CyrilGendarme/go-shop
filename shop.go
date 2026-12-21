@@ -108,6 +108,11 @@ type Config struct {
 	// ContentGit commits each published change in the site's git repository
 	// (default env SHOP_CONTENT_GIT=1).
 	ContentGit bool
+	// GitRepo publishes the editor's changes through the site's git repository, for
+	// a server that only gets the built site: "git@github.com:owner/site.git"
+	// (default env SHOP_GIT_REPO). Takes precedence over SiteDir. See README
+	// "Editing on a server without the site source".
+	GitRepo string
 
 	// Closed forces the "coming soon" mode on (true) or off (false). nil: closed
 	// while no payment provider is configured (env SHOP_CLOSED=1/0 overrides).
@@ -140,7 +145,8 @@ type Shop struct {
 	AliExpress *aliexpress.Client
 	// Editor edits the site's products and collections (nil when off).
 	Editor  *editor.Site
-	builder *editor.Builder
+	builder publisher
+	repo    *editor.Repo // set when changes are published through git
 
 	cfg       Config
 	log       *log.Logger

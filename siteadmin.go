@@ -15,8 +15,56 @@ import (
 // (content pages and shop.yaml) and rebuilds the site. See README "Products and
 // collections".
 
+// publisher puts the edited source online: editor.Builder (Hugo on this
+// server) or editor.Repo (git push, the repository's CI deploys).
+type publisher interface {
+	Changed(what string)
+	Note(what string) // published with the next change
+	Run()
+	Status() editor.BuildStatus
+}
+
+func (s *Shop) editorLanguages() []string {
+	if len(s.cfg.Languages) > 0 {
+		return s.cfg.Languages
+	}
+	if l := s.Catalog.Languages(); len(l) > 0 {
+		return l
+	}
+	return []string{"en"}
+}
+
+func (s *Shop) setupRepo(url string) {
+	dir, err := filepath.Abs(env("SHOP_GIT_DIR", "site-source"))
+	if err != nil {
+		s.log.Printf("editor: %v", err)
+		return
+	}
+	key := os.Getenv("SHOP_GIT_KEY")
+	if key != "" {
+		if key, err = filepath.Abs(key); err != nil {
+			s.log.Printf("editor: %v", err)
+			return
+		}
+	}
+	s.Editor = &editor.Site{Dir: dir, Languages: s.editorLanguages(), MediaDir: firstNonEmpty(s.cfg.MediaDir, os.Getenv("SHOP_MEDIA_DIR")),
+		TrashDir: filepath.Join(s.dataDir, "trash")}
+	s.repo = &editor.Repo{URL: url, Branch: env("SHOP_GIT_BRANCH", "main"), Dir: dir, Key: key,
+		DeployedFile: env("SHOP_DEPLOYED_FILE", "deployed-sha"), Lock: s.Editor.Locker(), Log: s.log.Printf}
+	s.builder = s.repo
+	s.repo.Start()
+}
+
+// SiteRepo is the site's source when changes are published through git (nil
+// otherwise), for other modules that write to it (go-blog's posting API).
+func (s *Shop) SiteRepo() *editor.Repo { return s.repo }
+
 func (s *Shop) setupEditor() {
 	cfg := &s.cfg
+	if repo := firstNonEmpty(cfg.GitRepo, os.Getenv("SHOP_GIT_REPO")); repo != "" {
+		s.setupRepo(repo)
+		return
+	}
 	dir := cfg.SiteDir
 	if dir == "" {
 		dir = os.Getenv("SHOP_SITE_DIR")
@@ -36,13 +84,7 @@ func (s *Shop) setupEditor() {
 	if dir == "" || !fileExists(filepath.Join(dir, "content")) {
 		return
 	}
-	langs := cfg.Languages
-	if len(langs) == 0 {
-		langs = s.Catalog.Languages()
-	}
-	if len(langs) == 0 {
-		langs = []string{"en"}
-	}
+	langs := s.editorLanguages()
 	s.Editor = &editor.Site{Dir: dir, Languages: langs, MediaDir: firstNonEmpty(cfg.MediaDir, os.Getenv("SHOP_MEDIA_DIR")),
 		TrashDir: filepath.Join(s.dataDir, "trash")}
 	cmd := cfg.BuildCmd
@@ -66,7 +108,15 @@ func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 func (s *Shop) manageSite(w http.ResponseWriter, r *http.Request, parts []string, who string) {
 	ed := s.Editor
 	if ed == nil {
-		writeErr(w, http.StatusNotFound, "product editing is off: run the server next to the Hugo site or set SHOP_SITE_DIR")
+		writeErr(w, http.StatusNotFound, "product editing is off: run the server next to the Hugo site or set SHOP_SITE_DIR or SHOP_GIT_REPO")
+		return
+	}
+	if s.repo != nil && !s.repo.Ready() && len(parts) > 0 && parts[0] != "" && parts[0] != "status" && parts[0] != "build" {
+		msg := "the site's files are being fetched from GitHub, try again in a minute"
+		if e := s.repo.Status().Error; e != "" {
+			msg = "the site's files could not be fetched from GitHub: " + e
+		}
+		writeErr(w, http.StatusServiceUnavailable, msg)
 		return
 	}
 	m := r.Method
@@ -245,7 +295,8 @@ func (s *Shop) manageSite(w http.ResponseWriter, r *http.Request, parts []string
 			}
 			out = append(out, md)
 		}
-		ok(out, "upload images ("+who+")")
+		s.builder.Note("upload images (" + who + ")")
+		ok(out, "")
 	default:
 		writeErr(w, http.StatusNotFound, "not found")
 	}

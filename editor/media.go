@@ -131,6 +131,15 @@ type BuildStatus struct {
 	Error    string    `json:"error,omitempty"`
 	Output   string    `json:"output,omitempty"`
 	Changes  []string  `json:"changes,omitempty"` // what is waiting for the next build
+
+	// Publishing through git (see Repo): Mode is "git".
+	Mode       string    `json:"mode,omitempty"`
+	Ready      bool      `json:"ready"`                 // the source is there
+	Commit     string    `json:"commit,omitempty"`      // last published commit
+	CommitAt   time.Time `json:"commit_at,omitempty"`   // when it was made
+	Tracked    bool      `json:"tracked,omitempty"`     // Live is known
+	Live       bool      `json:"live,omitempty"`        // the site serves it
+	ActionsURL string    `json:"actions_url,omitempty"` // the deploy's log
 }
 
 // Status returns the last build.
@@ -141,7 +150,7 @@ func (b *Builder) Status() BuildStatus {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	st := b.st
-	st.Enabled = len(b.Cmd) > 0
+	st.Enabled, st.Ready = len(b.Cmd) > 0, true
 	st.Command = strings.Join(b.Cmd, " ")
 	st.Running = b.running
 	st.Pending = b.timer != nil || b.again
@@ -170,6 +179,9 @@ func (b *Builder) Changed(what string) {
 		b.Run()
 	})
 }
+
+// Note records a change like Changed.
+func (b *Builder) Note(what string) { b.Changed(what) }
 
 // Run builds now (or once more after the running build).
 func (b *Builder) Run() {
