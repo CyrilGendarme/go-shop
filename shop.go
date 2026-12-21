@@ -5,7 +5,7 @@
 //	/api/shop/checkout   POST  delivery form → draft order (orders package)
 //	/api/shop/orders/…   GET   the customer's order (thank-you page)
 //	/api/shop/track      POST  order tracking for customers (reference + email)
-//	/api/shop/account/…        "my orders" sign-in link by email, order list
+//	/api/shop/account/…        customer accounts: sign-in code by email, orders, address
 //	/api/shop/v1/…             order API for other systems (SHOP_API_KEYS)
 //	/api/shop/admin/…          admin API (SHOP_ADMIN_TOKEN / SHOP_ADMIN_PASSWORD)
 //	/admin/                    admin panel (orders, customers, stock, coupons, suppliers…)
@@ -153,6 +153,7 @@ type Shop struct {
 	mailer    shopmail.Sender
 	suppliers map[string]supplier.Supplier
 	invoices  *orders.Counter
+	accounts  *accountStore // customer accounts (account.go)
 	secret    []byte
 	dataDir   string
 	stripe    *stripe.Client

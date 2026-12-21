@@ -5,6 +5,7 @@
 //   product page add-to-cart with variants, gallery, grid filters
 //   checkout:    cart page → delivery (/api/shop/quote) → payment (/api/shop/checkout
 //                then go-payments) → thank-you (/api/shop/orders/<ref>)
+//   order tracking, customer account (/api/shop/account/…)
 //   contact form
 //
 // The browser never decides a price: the server re-prices everything from catalog.json.
@@ -378,6 +379,15 @@ if (delivery) {
   form.elements.coupon?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); refresh(); } });
   methodsBox.addEventListener('change', refresh);
   refresh();
+  // Signed-in customer: fill in the fields still empty.
+  if (!saved.email) api(base, '/account/me?light=1').then((me) => {
+    if (!me.signed_in) return;
+    const { country, ...rest } = me.address || {};
+    const untouched = !form.elements.line1.value && !form.elements.city.value;
+    for (const [k, v] of Object.entries({ email: me.email, ...rest })) if (v && form.elements[k] && !form.elements[k].value) form.elements[k].value = v;
+    const sel = form.elements.country;
+    if (untouched && country && sel && sel.value !== country && [...sel.options].some((x) => x.value === country)) { sel.value = country; refresh(); }
+  }).catch(() => { /* not signed in */ });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     needsAddress();
@@ -462,41 +472,55 @@ if (orderPage) {
   show();
 }
 
+/* ---------------- orders (tracking and account pages) ---------------- */
+const statusName = (s) => (T.status || {})[s] || s;
+const when = (d) => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
+const flow = ['pending', 'paid', 'processing', 'shipped', 'delivered'];
+function showOrder(result, o) {
+  $('[data-ref]', result).textContent = o.reference;
+  const st = $('[data-status]', result); st.textContent = statusName(o.status); st.dataset.s = o.status;
+  const reached = {};
+  (o.history || []).forEach((h) => { reached[h.status] = reached[h.status] || h.time; });
+  if (reached.delivered) reached.shipped = reached.shipped || reached.delivered;
+  if (reached.shipped || reached.processing) reached.paid = reached.paid || reached.shipped || reached.processing;
+  const off = ['canceled', 'failed', 'refunded'].includes(o.status);
+  $('[data-steps]', result).replaceChildren(...(off ? [o.status] : flow.filter((s) => s !== 'processing' || reached.processing)).map((s) => {
+    const li = document.createElement('li'); li.textContent = statusName(s);
+    if (reached[s] || s === o.status) { li.className = 'is-done'; const sm = document.createElement('small'); sm.textContent = when(reached[s] || o.created); li.append(sm); }
+    return li;
+  }));
+  $('[data-shipments]', result).replaceChildren(...(o.shipments || []).map((sh) => {
+    const div = document.createElement('div'); div.className = 'shop-track__parcel';
+    const b = document.createElement('strong'); b.textContent = (T.parcel || '') + ' ' + [sh.carrier, sh.tracking_number].filter(Boolean).join(' ');
+    div.append(b, document.createElement('br'));
+    if (sh.tracking_url) { const a = document.createElement('a'); a.href = sh.tracking_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = T.trackParcel || sh.tracking_url; div.append(a); }
+    return div;
+  }));
+  renderSummary(result, o);
+  $('[data-recap-method]', result).textContent = o.method_name || '';
+  $('[data-recap-address]', result).textContent = addressText(o.shipping || {});
+  const inv = $('[data-invoice]', result); inv.hidden = !o.invoice_url; if (o.invoice_url) inv.href = o.invoice_url;
+  const wd = $('[data-withdraw]', result); if (wd) wd.search = '?reference=' + encodeURIComponent(o.reference);
+  result.hidden = false; result.focus();
+}
+function listOrders(ul, list, show) {
+  ul.replaceChildren(...list.map((o) => {
+    const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<span><strong></strong> <small></small></span><span></span><span></span>';
+    b.querySelector('strong').textContent = o.reference; b.querySelector('small').textContent = when(o.created);
+    b.children[1].textContent = statusName(o.status); b.children[2].textContent = cents(o.total_cents, o.currency);
+    b.addEventListener('click', () => show(o));
+    li.append(b); return li;
+  }));
+}
+
 /* ---------------- order tracking page ---------------- */
 const track = $('[data-shop-track]');
 if (track) {
   const base = track.dataset.api;
   const result = $('[data-track-result]', track);
   const err = $('[data-error]', track);
-  const statusName = (s) => (T.status || {})[s] || s;
-  const when = (d) => new Date(d).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
-  const flow = ['pending', 'paid', 'processing', 'shipped', 'delivered'];
-  const show = (o) => {
-    $('[data-ref]', result).textContent = o.reference;
-    const st = $('[data-status]', result); st.textContent = statusName(o.status); st.dataset.s = o.status;
-    const reached = {};
-    (o.history || []).forEach((h) => { reached[h.status] = reached[h.status] || h.time; });
-    if (reached.delivered) reached.shipped = reached.shipped || reached.delivered;
-    if (reached.shipped || reached.processing) reached.paid = reached.paid || reached.shipped || reached.processing;
-    const off = ['canceled', 'failed', 'refunded'].includes(o.status);
-    $('[data-steps]', result).replaceChildren(...(off ? [o.status] : flow.filter((s) => s !== 'processing' || reached.processing)).map((s) => {
-      const li = document.createElement('li'); li.textContent = statusName(s);
-      if (reached[s] || s === o.status) { li.className = 'is-done'; const sm = document.createElement('small'); sm.textContent = when(reached[s] || o.created); li.append(sm); }
-      return li;
-    }));
-    $('[data-shipments]', result).replaceChildren(...(o.shipments || []).map((sh) => {
-      const div = document.createElement('div'); div.className = 'shop-track__parcel';
-      const b = document.createElement('strong'); b.textContent = (T.parcel || '') + ' ' + [sh.carrier, sh.tracking_number].filter(Boolean).join(' ');
-      div.append(b, document.createElement('br'));
-      if (sh.tracking_url) { const a = document.createElement('a'); a.href = sh.tracking_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = T.trackParcel || sh.tracking_url; div.append(a); }
-      return div;
-    }));
-    renderSummary(result, o);
-    $('[data-recap-method]', result).textContent = o.method_name || '';
-    $('[data-recap-address]', result).textContent = addressText(o.shipping || {});
-    const inv = $('[data-invoice]', result); inv.hidden = !o.invoice_url; if (o.invoice_url) inv.href = o.invoice_url;
-    result.hidden = false; result.focus();
-  };
+  const show = (o) => showOrder(result, o);
   const load = async (body) => {
     err.hidden = true;
     try { show(await api(base, '/track', body)); return true; } catch (e) { err.textContent = e.status === 404 ? (T.notFound || e.message) : e.message; err.hidden = false; return false; }
@@ -507,7 +531,7 @@ if (track) {
     load({ reference: tf.elements.reference.value.trim(), email: tf.elements.email.value.trim() });
   });
   const lf = $('[data-link-form]', track);
-  lf.addEventListener('submit', async (e) => {
+  if (lf) lf.addEventListener('submit', async (e) => {
     e.preventDefault(); if (!lf.reportValidity()) return;
     try { await api(base, '/account/link', { email: lf.elements.email.value.trim(), lang: LANG, website: lf.elements.website.value }); } catch { /* same answer */ }
     $('[data-sent]', lf).hidden = false;
@@ -517,21 +541,94 @@ if (track) {
     tf.elements.reference.value = q.get('reference');
     api(base, '/track?reference=' + encodeURIComponent(q.get('reference')) + '&token=' + encodeURIComponent(q.get('token'))).then(show).catch(() => {});
   }
-  if (q.get('key')) {
+  if (lf && q.get('key')) {
     api(base, '/account/orders?key=' + encodeURIComponent(q.get('key'))).then((r) => {
       const list = $('[data-orders-list]', track);
-      list.replaceChildren(...r.orders.map((o) => {
-        const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
-        b.innerHTML = '<span><strong></strong> <small></small></span><span></span><span></span>';
-        b.querySelector('strong').textContent = o.reference; b.querySelector('small').textContent = when(o.created);
-        b.children[1].textContent = statusName(o.status); b.children[2].textContent = cents(o.total_cents, o.currency);
-        b.addEventListener('click', () => show(o));
-        li.append(b); return li;
-      }));
+      listOrders(list, r.orders, show);
       $('[data-orders]', track).hidden = false; lf.elements.email.value = r.email;
       if (r.orders.length === 1) show(r.orders[0]);
     }).catch(() => { $('[data-expired]', track).hidden = false; });
   }
+}
+
+/* ---------------- customer account page ---------------- */
+const account = $('[data-shop-account]');
+if (account) {
+  const base = account.dataset.api;
+  const [out, inn] = [$('[data-signed-out]', account), $('[data-signed-in]', account)];
+  const [cf, lf, df] = [$('[data-code-form]', account), $('[data-login-form]', account), $('[data-details-form]', account)];
+  const detail = $('[data-track-result]', account);
+  const reorder = $('[data-reorder]', account);
+  let current = null;
+  let email = '';
+  const fail = (form, e) => {
+    const el = $('[data-error]', form);
+    el.textContent = !e ? '' : e.status === 429 ? account.dataset.tooMany : e.status === 401 ? account.dataset.badCode : e.status === 422 ? (T.fields || e.message) : (T.generic || e.message);
+    el.hidden = !e;
+  };
+  // Runs one request per form at a time.
+  const submit = (form, fn) => form.addEventListener('submit', async (e) => {
+    e.preventDefault(); if (!form.reportValidity()) return;
+    const b = $('button[type=submit]', form); b.disabled = true; fail(form, null);
+    try { await fn(); } catch (ex) { fail(form, ex); } finally { b.disabled = false; }
+  });
+  const askCode = () => {
+    cf.hidden = true; lf.hidden = false;
+    $('[data-code-sent]', lf).textContent = (account.dataset.sent || '%s').replace('%s', email);
+    lf.elements.code.focus();
+  };
+  const signedOut = () => { inn.hidden = true; detail.hidden = true; out.hidden = false; lf.hidden = true; cf.hidden = false; lf.reset(); df.reset(); fail(lf, null); };
+  const show = (o) => { current = o; $('[data-order-error]', detail).hidden = true; showOrder(detail, o); };
+  const load = async () => {
+    const me = await api(base, '/account/me');
+    if (!me.signed_in) return signedOut();
+    out.hidden = true; inn.hidden = false;
+    $('[data-account-email]', account).textContent = me.email;
+    listOrders($('[data-orders-list]', account), me.orders, show);
+    $('[data-no-orders]', account).hidden = me.orders.length > 0;
+    reorder.hidden = !me.open;
+    for (const [k, v] of Object.entries(me.address || {})) if (df.elements[k] && v) df.elements[k].value = v;
+    if (me.orders.length === 1) show(me.orders[0]);
+  };
+  submit(cf, async () => {
+    email = cf.elements.email.value.trim();
+    await api(base, '/account/code', { email, lang: LANG, website: cf.elements.website.value });
+    askCode();
+  });
+  submit(lf, async () => {
+    await api(base, '/account/login', { email, code: lf.elements.code.value });
+    await load();
+  });
+  submit(df, async () => {
+    const saved = $('[data-saved]', df); saved.hidden = true;
+    try { await api(base, '/account/details', { address: Object.fromEntries(new FormData(df)) }); } catch (e) { if (e.status === 401) return signedOut(); throw e; }
+    saved.hidden = false;
+  });
+  $('[data-other-email]', account).addEventListener('click', () => { signedOut(); cf.elements.email.focus(); });
+  $('[data-sign-out]', account).addEventListener('click', async () => {
+    try { await api(base, '/account/logout', {}); } catch { return; }
+    signedOut();
+  });
+  // Order again: today's prices and stock, from the server.
+  reorder.addEventListener('click', async () => {
+    const o = current; const err = $('[data-order-error]', detail);
+    reorder.disabled = true; err.hidden = true;
+    const found = (await Promise.all(o.lines.map(async (l) => {
+      try {
+        const q = await api(base, '/quote', { lang: LANG, items: [{ sku: l.sku, quantity: l.quantity }] });
+        return q.stock_error ? null : q.lines[0];
+      } catch { return null; }
+    }))).filter(Boolean);
+    found.forEach((l) => cart.add({ sku: l.sku, name: l.name, options: l.options || '', price: l.unit_cents / 100, image: l.image || '', url: l.url || '', quantity: l.quantity }));
+    reorder.disabled = false;
+    if (found.length < o.lines.length) { err.textContent = account.dataset.gone; err.hidden = false; } else location.assign(account.dataset.cartUrl);
+  });
+  // Link of the email: #email=…&code=…. The customer still presses "Sign in".
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('email') && h.get('code')) {
+    history.replaceState(null, '', location.pathname + location.search);
+    out.hidden = false; email = h.get('email'); askCode(); lf.elements.code.value = h.get('code');
+  } else load().catch((e) => { signedOut(); fail(cf, e); });
 }
 
 /* ---------------- contact form ---------------- */
@@ -549,6 +646,10 @@ $$('[data-shop-contact]').forEach((form) => form.addEventListener('submit', asyn
 }));
 
 /* ---------------- withdrawal form (EU right of withdrawal) ---------------- */
+$$('[data-shop-withdraw]').forEach((form) => {
+  const ref = new URLSearchParams(location.search).get('reference');
+  if (ref && !form.elements.reference.value) form.elements.reference.value = ref.slice(0, 60);
+});
 $$('[data-shop-withdraw]').forEach((form) => form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('[data-error]', form);

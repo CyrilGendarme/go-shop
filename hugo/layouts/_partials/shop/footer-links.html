@@ -2,6 +2,7 @@
 {{- $d := cond (reflect.IsMap .) . dict -}}
 {{- $keys := $d.keys | default (slice "notice" "terms" "returns" "shipping" "privacy" "cookies") -}}
 <ul class="{{ $d.class | default "shop-footer-links" }}">
+  {{- with partial "shop/page.html" "account" }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>{{ end }}
   {{- with partial "shop/page.html" "track" }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>{{ end }}
   {{- range $keys }}{{ with partial "shop/page.html" . }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>{{ end }}{{ end }}
   {{- /* EU withdrawal function: must stay visible and reachable during the withdrawal period. */}}

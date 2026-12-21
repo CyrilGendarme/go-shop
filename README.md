@@ -237,7 +237,15 @@ Each order event is POSTed as JSON to the endpoints set in the panel (or `SHOP_W
 
 ### Customer tracking
 
-The `track` page (`/en/track-order/`, `/fr/suivi-commande/`, …, linked in the footer, the confirmation email and the thank-you page) shows an order from its reference and email, or from the signed link in the emails: status timeline, parcels with tracking links, invoice. "Email me my orders" sends a 24-hour link that lists every order of that address. Lookups are rate limited.
+The `track` page (`/en/track-order/`, `/fr/suivi-commande/`, …, linked in the footer, the confirmation email and the thank-you page) shows an order from its reference and email, or from the signed link in the emails: status timeline, parcels with tracking links, invoice. "Email me my orders" sends a 24-hour link that lists every order of that address; it is replaced by a link to the account page when the site has one. Lookups are rate limited.
+
+### Customer accounts
+
+The `account` page (`/en/account/`, `/fr/mon-compte/`, …) lets customers sign in with a six-digit code sent by email. There is no password and no sign-up: the email address is the account, so orders placed before the first sign-in are there too. It shows every order (status timeline, parcels with tracking links, invoice, withdrawal), adds the lines of an old order to the cart again, and keeps a delivery address that fills in the delivery page.
+
+* **Header link**: `{{ partial "shop/account-link.html" (dict "icon" true "size" 24 "class" "…") }}` in the site header. It is also in the shop footer links.
+* **Email is required**: codes go out through the shop mailer. Without `SMTP_HOST` they are only written to the server log and nobody can sign in.
+* **Security**: a code works once, for 15 minutes and five tries; requests are limited per address and per IP. The session is a 30-day HttpOnly cookie (`goshop_account`); `SHOP_DATA_DIR/accounts.json` keeps only its hash, with the saved address. List the cookie in the cookie policy if the site has its own.
 
 ### Stock
 
@@ -303,7 +311,7 @@ cd exampleSite && hugo && go run ../cmd/shop-server -dir public -langs fr,en
 
 * VAT per country: prices include taxes; there is no tax breakdown.
 * A separate billing address on the delivery form (the API accepts `billing`).
-* Customer accounts with passwords (customers use emailed links instead).
+* Passwords for customer accounts (customers sign in with an emailed code instead).
 * Suppliers other than AliExpress (the `supplier.Supplier` interface is there for them).
 
 ## Sites using it

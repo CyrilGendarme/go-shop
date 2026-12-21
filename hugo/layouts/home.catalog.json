@@ -41,7 +41,7 @@
       "requires_address" (cond (isset . "requiresAddress") .requiresAddress true)) -}}
 {{- end -}}
 {{- $pages := dict -}}
-{{- range $k := slice "shop" "cart" "delivery" "payment" "thanks" "track" "terms" "returns" "withdraw" "privacy" "notice" "soon" -}}
+{{- range $k := slice "shop" "cart" "delivery" "payment" "thanks" "track" "account" "terms" "returns" "withdraw" "privacy" "notice" "soon" -}}
   {{- with partial "shop/page.html" $k }}{{ $pages = merge $pages (dict $k .Permalink) }}{{ end -}}
 {{- end -}}
 {{- $a := ($c.company | default dict).address | default dict -}}

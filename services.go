@@ -128,6 +128,7 @@ func (s *Shop) routes(mux *http.ServeMux) {
 	mux.HandleFunc(p+"/track", s.handleTrack)
 	mux.HandleFunc(p+"/account/link", s.handleAccountLink)
 	mux.HandleFunc(p+"/account/orders", s.handleAccountOrders)
+	s.accountRoutes(mux)
 	mux.HandleFunc(p+"/availability", s.handleAvailability)
 	mux.HandleFunc(p+"/coupon", s.handleCoupon)
 	mux.HandleFunc(p+"/invoice/", s.handleCustomerInvoice)

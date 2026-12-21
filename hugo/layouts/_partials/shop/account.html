@@ -1,0 +1,66 @@
+{{- /* Customer account: sign in with a code sent by email (no password), then the orders
+       with their tracking, invoices, "order again" and the saved delivery address.
+       shop.js talks to /api/shop/account/…. */ -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $names := index (hugo.Data.goshop_countries | default dict) site.Language.Lang | default (index hugo.Data.goshop_countries "en") -}}
+{{- $countries := $c.shipping.countries | default (slice "BE") -}}
+<div class="shop-track shop-account" data-shop-account data-api="{{ $c.endpoints.api }}" data-cart-url="{{ partial "shop/url.html" "cart" }}"
+  data-bad-code="{{ i18n "shopAccountBadCode" }}" data-too-many="{{ i18n "shopAccountTooMany" }}" data-gone="{{ i18n "shopAccountGone" }}" data-sent="{{ i18n "shopAccountCodeSent" }}">
+  <section data-signed-out hidden>
+    <form class="shop-form" data-code-form novalidate>
+      <p>{{ i18n "shopAccountIntro" }}</p>
+      <p><label>{{ i18n "shopMail" }} <input type="email" name="email" required autocomplete="email"></label></p>
+      <p class="shop-hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
+      <p class="shop-error" data-error role="alert" hidden></p>
+      <p class="shop-actions"><button class="shop-button" type="submit">{{ i18n "shopAccountSend" }}</button></p>
+    </form>
+    <form class="shop-form" data-login-form novalidate hidden>
+      <p data-code-sent role="status"></p>
+      <p><label>{{ i18n "shopAccountCode" }} <input class="shop-account__code" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,9}" maxlength="9"></label></p>
+      <p class="shop-error" data-error role="alert" hidden></p>
+      <p class="shop-actions">
+        <button class="shop-link" type="button" data-other-email>{{ i18n "shopAccountOtherEmail" }}</button>
+        <button class="shop-button" type="submit">{{ i18n "shopAccountSignIn" }}</button>
+      </p>
+    </form>
+    {{- with partial "shop/page.html" "track" }}
+    <p class="shop-note"><a class="shop-link" href="{{ .RelPermalink }}">{{ .Title }}</a></p>
+    {{- end }}
+  </section>
+
+  <div class="shop-account__in" data-signed-in hidden>
+    <p class="shop-account__who"><strong data-account-email></strong> <button class="shop-link" type="button" data-sign-out>{{ i18n "shopAccountSignOut" }}</button></p>
+    <section>
+      <h2>{{ i18n "shopTrackAll" }}</h2>
+      <p class="shop-note" data-no-orders hidden>{{ i18n "shopAccountNoOrders" }}</p>
+      <ul class="shop-track__list" data-orders-list></ul>
+    </section>
+    {{ partial "shop/order-detail.html" (dict "reorder" true) }}
+    <section>
+      <h2>{{ i18n "shopAccountDetails" }}</h2>
+      <form class="shop-form" data-details-form novalidate>
+        <p>{{ i18n "shopAccountDetailsIntro" }}</p>
+        <div class="shop-form__row">
+          <p><label>{{ i18n "shopFirstName" }} <input name="first_name" autocomplete="given-name"></label></p>
+          <p><label>{{ i18n "shopLastName" }} <input name="last_name" autocomplete="family-name"></label></p>
+        </div>
+        <p><label>{{ i18n "shopCompany" }} <small>({{ i18n "shopOptional" }})</small> <input name="company" autocomplete="organization"></label></p>
+        <p><label>{{ i18n "shopLine1" }} <input name="line1" autocomplete="address-line1"></label></p>
+        <p><label>{{ i18n "shopLine2" }} <small>({{ i18n "shopOptional" }})</small> <input name="line2" autocomplete="address-line2"></label></p>
+        <div class="shop-form__row">
+          <p><label>{{ i18n "shopPostalCode" }} <input name="postal_code" autocomplete="postal-code"></label></p>
+          <p><label>{{ i18n "shopCity" }} <input name="city" autocomplete="address-level2"></label></p>
+        </div>
+        <div class="shop-form__row">
+          <p><label>{{ i18n "shopCountry" }}
+            <select name="country" autocomplete="country">
+              {{- range $countries }}<option value="{{ . }}">{{ index $names . | default . }}</option>{{ end }}
+            </select></label></p>
+          <p><label>{{ i18n "shopPhone" }} <small>({{ i18n "shopOptional" }})</small> <input type="tel" name="phone" autocomplete="tel"></label></p>
+        </div>
+        <p class="shop-error" data-error role="alert" hidden></p>
+        <p class="shop-actions"><span class="shop-note" data-saved role="status" hidden>{{ i18n "shopAccountSaved" }}</span> <button class="shop-button" type="submit">{{ i18n "shopAccountSave" }}</button></p>
+      </form>
+    </section>
+  </div>
+</div>

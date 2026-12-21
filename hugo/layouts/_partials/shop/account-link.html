@@ -1,0 +1,10 @@
+{{- /* Header link to the customer account. Text by default; (dict "icon" true "class" "my-class")
+       draws a person icon that takes the text colour. Empty when pages.account is false. */ -}}
+{{- $d := cond (reflect.IsMap .) . dict -}}
+{{- with partial "shop/page.html" "account" -}}
+<a class="{{ $d.class | default "shop-account-link" }}" href="{{ .RelPermalink }}"{{ if $d.icon }} aria-label="{{ i18n "shopAccount" }}"{{ end }}>
+  {{- if $d.icon -}}
+  <svg viewBox="0 0 32 32" width="{{ $d.size | default 26 }}" height="{{ $d.size | default 26 }}" aria-hidden="true"><path fill="currentColor" d="M16 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M3 30c0-7 5-11 13-11s13 4 13 11z"/></svg>
+  {{- else }}{{ i18n "shopAccount" }}{{ end -}}
+</a>
+{{- end -}}

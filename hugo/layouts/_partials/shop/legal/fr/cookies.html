@@ -7,6 +7,9 @@
   <tbody>
     <tr><td>{{ partial "shop/cookie-name.html" $c }}</td><td>mémorise votre choix en matière de cookies</td><td>{{ div ($c.consent.maxAgeDays | default 182) 30 }} mois</td><td>strictement nécessaire</td></tr>
     <tr><td>{{ $c.shop.storageKey }} (stockage local)</td><td>mémorise les articles de votre panier et vos coordonnées de livraison jusqu'à la commande</td><td>jusqu'à ce que vous vidiez le panier</td><td>strictement nécessaire</td></tr>
+    {{- if ne $c.pages.account false }}
+    <tr><td>goshop_account</td><td>vous garde connecté à votre compte client</td><td>30 jours, ou jusqu'à la déconnexion</td><td>strictement nécessaire</td></tr>
+    {{- end }}
     {{- range $l.cookies | default slice }}
     <tr><td>{{ .name }}</td><td>{{ partial "shop/t.html" (dict "v" .purpose) }}</td><td>{{ partial "shop/t.html" (dict "v" .duration) }}</td><td>{{ partial "shop/t.html" (dict "v" .type) }}</td></tr>
     {{- end }}

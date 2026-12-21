@@ -1,0 +1,22 @@
+{{- /* One order: status timeline, parcels, lines, totals, invoice (tracking and account pages;
+       filled by shop.js). dict "reorder" true adds "order again". */ -}}
+{{- $d := cond (reflect.IsMap .) . dict -}}
+  <section class="shop-track__order" data-track-result hidden tabindex="-1">
+    <h2>{{ i18n "shopOrderRef" }} <strong data-ref></strong> <span class="shop-status" data-status></span></h2>
+    <ol class="shop-track__steps" data-steps></ol>
+    <div data-shipments></div>
+    <ul class="shop-summary__lines" data-summary-lines></ul>
+    <dl class="shop-summary__totals">
+      <dt>{{ i18n "shopSubtotal" }}</dt><dd data-summary-subtotal></dd>
+      <dt>{{ i18n "shopShipping" }}</dt><dd data-summary-shipping></dd>
+      <dt data-summary-discount-row hidden>{{ i18n "shopDiscount" }} <span data-summary-coupon></span></dt><dd data-summary-discount-row hidden data-summary-discount></dd>
+      <dt class="shop-summary__total">{{ i18n "shopTotal" }}</dt><dd class="shop-summary__total" data-summary-total></dd>
+    </dl>
+    <p><strong data-recap-method></strong><br><span data-recap-address></span></p>
+    <p class="shop-actions">
+      <a class="shop-link" data-invoice hidden target="_blank" rel="noopener">{{ i18n "shopInvoice" }}</a>
+      {{- if $d.reorder }} <button class="shop-link" type="button" data-reorder hidden>{{ i18n "shopAccountReorder" }}</button>{{ end }}
+      {{- with partial "shop/page.html" "withdraw" }} <a class="shop-link" data-withdraw href="{{ .RelPermalink }}">{{ i18n "shopWithdrawLink" }}</a>{{ end }}
+    </p>
+    <p class="shop-error" data-order-error role="alert" hidden></p>
+  </section>
