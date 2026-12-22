@@ -10,5 +10,6 @@ shopCollections: [summer]
 options: [{name: Couleur, values: [Sable, Ardoise]}]
 variants: [{options: {Couleur: Ardoise}, price: 44}]
 translationKey: product-vase
+deliveryProfile: fragile
 ---
 Un vase en grès, tourné à la main.

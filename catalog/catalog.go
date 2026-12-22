@@ -53,9 +53,12 @@ type Product struct {
 	Options        []Option  `json:"options"`
 	Variants       []Variant `json:"variants,omitempty"`
 	Shipping       int64     `json:"shipping_cents,omitempty"` // extra shipping per unit
-	Disabled       bool      `json:"disabled,omitempty"`
-	Stock          *int64    `json:"stock,omitempty"` // front-matter stock (nil = not counted)
-	SKU            string    `json:"-"`
+	// DeliveryProfile is the id of the shipping.profiles entry that prices its delivery
+	// ("" = the price of the delivery method).
+	DeliveryProfile string `json:"delivery_profile,omitempty"`
+	Disabled        bool   `json:"disabled,omitempty"`
+	Stock           *int64 `json:"stock,omitempty"` // front-matter stock (nil = not counted)
+	SKU             string `json:"-"`
 }
 
 // Method is a delivery method from shop.yaml.
@@ -72,8 +75,9 @@ type Method struct {
 
 // Shipping settings.
 type Shipping struct {
-	Countries []string `json:"countries"` // ISO codes the shop ships to
-	Methods   []Method `json:"methods"`
+	Countries []string  `json:"countries"` // ISO codes the shop ships to
+	Methods   []Method  `json:"methods"`
+	Profiles  []Profile `json:"profiles,omitempty"` // delivery prices per country, linked to products
 }
 
 // Info is the shop identity, used in emails and payment descriptions.
@@ -101,7 +105,7 @@ type File struct {
 	Currency string             `json:"currency"`
 	Shop     Info               `json:"shop"`
 	Shipping Shipping           `json:"shipping"`
-	Pages    map[string]string  `json:"pages"` // cart, delivery, payment, thanks… → absolute URL
+	Pages    map[string]string  `json:"pages"`           // cart, delivery, payment, thanks… → absolute URL
 	Texts    map[string]string  `json:"texts,omitempty"` // site strings the server needs (e.g. soon_button)
 	Checkout CheckoutRules      `json:"checkout"`
 	Products map[string]Product `json:"products"`
@@ -495,7 +499,6 @@ func (c *Catalog) Quote(lang string, items []payments.CartItem, country, methodI
 	if len(items) == 0 || len(items) > r.MaxLines {
 		return q, invalid("empty or too large cart")
 	}
-	var units, extra int64
 	for _, ci := range items {
 		it, err := c.Item(lang, ci.SKU, ci.Quantity, r.MaxQuantity)
 		if err != nil {
@@ -506,20 +509,21 @@ func (c *Catalog) Quote(lang string, items []payments.CartItem, country, methodI
 		}
 		q.Items = append(q.Items, it)
 		q.SubtotalCents += it.UnitCents * it.Quantity
-		units += it.Quantity
-		extra += it.Product.Shipping * it.Quantity
 	}
 	if methods := c.File(lang).Shipping.Methods; len(methods) > 0 {
 		var found bool
-		for _, m := range c.Methods(lang, country) {
+		priced, blocked := c.Delivery(lang, country, q.Items)
+		for _, m := range priced {
 			if m.ID == methodID {
-				q.Method, found = m, true
+				q.Method, q.ShippingCents, found = m.Method, m.CostCents, true
 			}
+		}
+		if !found && len(blocked) > 0 {
+			return q, fmt.Errorf("%w: %w: %s", payments.ErrInvalidOrder, ErrUndeliverable, strings.Join(blocked, ", "))
 		}
 		if !found {
 			return q, invalid("delivery method %q is not available for %q", methodID, country)
 		}
-		q.ShippingCents = q.Method.ShippingCost(q.SubtotalCents, units) + extra
 	}
 	q.TotalCents = q.SubtotalCents + q.ShippingCents
 	return q, nil

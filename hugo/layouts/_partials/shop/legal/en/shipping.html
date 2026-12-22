@@ -14,6 +14,7 @@
   {{- end }}
   </tbody>
 </table>
+{{ partial "shop/delivery-profiles.html" (dict "intro" "These products have their own delivery prices:" "freeFrom" "free from" "note" "If your order holds products with different delivery prices, you pay the highest one, once.") }}
 <h2>Delays</h2>
 <p>Orders are prepared within {{ partial "shop/t.html" (dict "v" ($s.processingDays | default "a few working days")) }}, then delivered within
 {{ partial "shop/t.html" (dict "v" ($s.deliveryDays | default "the time given by the carrier")) }}. You receive an email when your parcel leaves.</p>

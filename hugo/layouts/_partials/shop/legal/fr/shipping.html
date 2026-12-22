@@ -14,6 +14,7 @@
   {{- end }}
   </tbody>
 </table>
+{{ partial "shop/delivery-profiles.html" (dict "intro" "Ces produits ont leurs propres frais de livraison :" "freeFrom" "gratuit dès" "note" "Si votre commande contient des produits aux frais de livraison différents, vous payez une seule fois les frais les plus élevés.") }}
 <h2>Délais</h2>
 <p>Les commandes sont préparées sous {{ partial "shop/t.html" (dict "v" ($s.processingDays | default "quelques jours ouvrés")) }}, puis livrées sous
 {{ partial "shop/t.html" (dict "v" ($s.deliveryDays | default "le délai annoncé par le transporteur")) }}. Vous recevez un e-mail à l'expédition du colis.</p>

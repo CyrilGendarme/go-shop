@@ -53,7 +53,7 @@ type yamlFile struct {
 	doc  *yaml.Node
 	root *yaml.Node
 	crlf bool
-	text string // original text (LF), so only the catalog block is rewritten
+	text string // original text (LF), so only the edited block is rewritten
 }
 
 func (s *Site) openYAML() (*yamlFile, error) {
@@ -86,10 +86,13 @@ func (s *Site) openYAML() (*yamlFile, error) {
 var topKey = regexp.MustCompile(`^[^\s#-][^:]*:`)
 
 // save rewrites the catalog block only; the rest of shop.yaml stays as written.
-func (f *yamlFile) save() error {
-	i := findKey(f.root, "catalog")
+func (f *yamlFile) save() error { return f.saveKey("catalog") }
+
+// saveKey rewrites the block of one top-level key.
+func (f *yamlFile) saveKey(name string) error {
+	i := findKey(f.root, name)
 	if i < 0 {
-		return errors.New("no catalog in shop.yaml")
+		return fmt.Errorf("no %s in shop.yaml", name)
 	}
 	key := *f.root.Content[i]
 	key.HeadComment, key.FootComment = "", ""
@@ -106,7 +109,7 @@ func (f *yamlFile) save() error {
 	lines := strings.Split(f.text, "\n")
 	start, end := -1, len(lines)
 	for j, l := range lines {
-		if start < 0 && strings.HasPrefix(l, "catalog:") {
+		if start < 0 && strings.HasPrefix(l, name+":") {
 			start = j
 		} else if start >= 0 && topKey.MatchString(l) {
 			end = j

@@ -26,6 +26,7 @@
       "options" (.Params.options | default slice)
       "variants" $variants
       "shipping_cents" (int (math.Round (mul (float (.Params.shipping | default 0)) 100)))
+      "delivery_profile" (.Params.deliveryProfile | default "")
       "disabled" (.Params.disabled | default false)))) -}}
 {{- end -}}
 {{- $methods := slice -}}
@@ -39,6 +40,16 @@
       "per_item_cents" (cond (isset . "perItemCents") (int (.perItemCents | default 0)) (int (math.Round (mul (float (.perItem | default 0)) 100))))
       "countries" (.countries | default slice)
       "requires_address" (cond (isset . "requiresAddress") .requiresAddress true)) -}}
+{{- end -}}
+{{- /* Delivery profiles: prices per country ("*" = the others), linked to products. */ -}}
+{{- $profiles := slice -}}
+{{- range $c.shipping.profiles -}}
+  {{- $prices := dict -}}
+  {{- range $k, $v := .prices }}{{ if ne $v nil }}{{ $prices = merge $prices (dict (upper $k) (int (math.Round (mul (float $v) 100)))) }}{{ end }}{{ end -}}
+  {{- $f := dict "id" .id "title" (partial "shop/t.html" (dict "v" .title)) "prices" $prices -}}
+  {{- if isset . "freeFrom" }}{{ $f = merge $f (dict "free_from_cents" (int (math.Round (mul (float (.freeFrom | default 0)) 100)))) }}{{ end -}}
+  {{- if isset . "perItem" }}{{ $f = merge $f (dict "per_item_cents" (int (math.Round (mul (float (.perItem | default 0)) 100)))) }}{{ end -}}
+  {{- $profiles = $profiles | append $f -}}
 {{- end -}}
 {{- $pages := dict -}}
 {{- range $k := slice "shop" "cart" "delivery" "payment" "thanks" "track" "account" "terms" "returns" "withdraw" "privacy" "notice" "soon" -}}
@@ -57,7 +68,7 @@
                  "withdrawal_days" (int ($c.shop.returnDays | default 14))
                  "vat_note" (partial "shop/vat-note.html" (dict)))
     "checkout" (dict "require_terms" $c.checkout.requireTerms "require_phone" $c.checkout.requirePhone)
-    "shipping" (dict "countries" ($c.shipping.countries | default slice) "methods" $methods)
+    "shipping" (dict "countries" ($c.shipping.countries | default slice) "methods" $methods "profiles" $profiles)
     "pages" $pages
     "texts" (dict "soon_button" (i18n "shopSoonButton") "soon_note" (i18n "shopSoonNote"))
     "products" $items

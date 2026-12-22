@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	payments "github.com/CyrilGendarme/go-payments"
+	"github.com/CyrilGendarme/go-shop/catalog"
 	shopmail "github.com/CyrilGendarme/go-shop/mail"
 	"github.com/CyrilGendarme/go-shop/orders"
 )
@@ -107,6 +108,38 @@ func TestCheckoutFlow(t *testing.T) {
 	}
 	if _, err := s.Pricer().Price(context.Background(), nil, payments.Cart{Items: []payments.CartItem{{SKU: sku, Quantity: 1}}}); err == nil {
 		t.Error("paid order can be paid again")
+	}
+}
+
+func TestDeliveryProfile(t *testing.T) {
+	s, _ := newShop(t)
+	f := s.Catalog.File("en")
+	f.Shipping.Profiles = append(f.Shipping.Profiles, catalog.Profile{ID: "big", Prices: map[string]int64{"BE": 1500}})
+	p := f.Products["tee"]
+	p.DeliveryProfile = "big"
+	f.Products["tee"] = p
+	b, _ := json.Marshal(f)
+	for _, l := range []string{"fr", "en"} {
+		os.WriteFile(filepath.Join(s.cfg.Dir, l, "catalog.json"), b, 0o644)
+	}
+	if err := s.Catalog.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	_, q := call(t, s.Handler, "POST", "/api/shop/quote", `{"lang":"en","items":[{"sku":"tee|M","quantity":1}],"country":"BE","method":"standard"}`)
+	if q["shipping_cents"].(float64) != 1500 || q["methods"].([]any)[0].(map[string]any)["cost_cents"].(float64) != 1500 {
+		t.Fatalf("quote %v", q)
+	}
+	code, q := call(t, s.Handler, "POST", "/api/shop/quote", `{"lang":"en","items":[{"sku":"tee|M","quantity":1}],"country":"FR","method":"standard"}`)
+	if code != 200 || q["methods"] != nil || len(q["undeliverable"].([]any)) != 1 {
+		t.Fatalf("quote FR %d %v", code, q)
+	}
+	body := `{"lang":"en","items":[{"sku":"tee|M","quantity":1}],"method":"standard","email":"a@example.com","accept_terms":true,
+	  "shipping":{"first_name":"Ann","last_name":"B","line1":"Rue 1","postal_code":"1000","city":"Ville","country":"%s"}}`
+	if code, o := call(t, s.Handler, "POST", "/api/shop/checkout", strings.Replace(body, "%s", "BE", 1)); code != 201 || o["shipping_cents"].(float64) != 1500 || o["total_cents"].(float64) != 4400 {
+		t.Fatalf("checkout BE %d %v", code, o)
+	}
+	if code, o := call(t, s.Handler, "POST", "/api/shop/checkout", strings.Replace(body, "%s", "FR", 1)); code != 422 || !strings.Contains(o["error"].(string), "not delivered") {
+		t.Fatalf("checkout FR %d %v", code, o)
 	}
 }
 

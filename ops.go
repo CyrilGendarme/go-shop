@@ -9,6 +9,7 @@ import (
 	"time"
 
 	payments "github.com/CyrilGendarme/go-payments"
+	"github.com/CyrilGendarme/go-shop/catalog"
 	"github.com/CyrilGendarme/go-shop/coupons"
 	"github.com/CyrilGendarme/go-shop/orders"
 	"github.com/CyrilGendarme/go-shop/webhooks"
@@ -126,6 +127,9 @@ func (s *Shop) CreateOrder(ctx context.Context, in NewOrder, source, author stri
 		}
 	} else if len(catItems) > 0 {
 		q, err := s.Catalog.Quote(lang, catItems, country, o.Method, s.cfg.Rules)
+		if errors.Is(err, catalog.ErrUndeliverable) {
+			return nil, fmt.Errorf("items: %s", strings.TrimPrefix(err.Error(), payments.ErrInvalidOrder.Error()+": "))
+		}
 		if err == nil {
 			o.ShippingCents = q.ShippingCents
 		}

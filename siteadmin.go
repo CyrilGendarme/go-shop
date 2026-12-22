@@ -256,6 +256,50 @@ func (s *Shop) manageSite(w http.ResponseWriter, r *http.Request, parts []string
 			change = "products of " + parts[1] + " " + parts[2] + " (" + who + ")"
 		}
 		ok(map[string]int{"changed": changed}, change)
+	case sub == "delivery" && n == 1 && m == http.MethodGet:
+		d, err := ed.Delivery()
+		if err != nil {
+			failSite(err)
+			return
+		}
+		ok(d, "")
+	case sub == "delivery" && n == 1 && m == http.MethodPost:
+		var in struct {
+			OldID   string                 `json:"old_id"`
+			Profile editor.DeliveryProfile `json:"profile"`
+		}
+		if !readJSON(w, r, &in) {
+			return
+		}
+		id, err := ed.SaveProfile(in.OldID, in.Profile)
+		if err != nil {
+			failSite(err)
+			return
+		}
+		ok(map[string]string{"id": id}, "save delivery profile "+id+" ("+who+")")
+	case sub == "delivery" && n == 2 && m == http.MethodDelete:
+		if err := ed.DeleteProfile(parts[1]); err != nil {
+			failSite(err)
+			return
+		}
+		ok(map[string]bool{"ok": true}, "delete delivery profile "+parts[1]+" ("+who+")")
+	case sub == "delivery" && n == 3 && parts[2] == "products" && m == http.MethodPut:
+		var in struct {
+			Keys []string `json:"keys"`
+		}
+		if !readJSON(w, r, &in) {
+			return
+		}
+		changed, err := ed.SetProfileProducts(parts[1], in.Keys)
+		if err != nil {
+			failSite(err)
+			return
+		}
+		change := ""
+		if changed > 0 {
+			change = "products of delivery profile " + parts[1] + " (" + who + ")"
+		}
+		ok(map[string]int{"changed": changed}, change)
 	case sub == "file" && m == http.MethodGet:
 		// Image preview from static/ (before the next build publishes it).
 		u := filepath.Clean("/" + r.URL.Query().Get("u"))

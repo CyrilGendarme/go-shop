@@ -11,5 +11,6 @@ compareAt: 110
 options: [{name: Taille, values: [Petit, Grand]}]
 variants: [{options: {Taille: Grand}, price: 99}, {options: {Taille: Petit}, disabled: true}]
 translationKey: product-throw
+deliveryProfile: large
 ---
 Lin lavé, fabriqué en Belgique.

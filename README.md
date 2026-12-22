@@ -64,7 +64,7 @@ Settings go in `data/shop.yaml`. If you prefer `shop.yaml` at the site root, mou
 | `company` | Seller: legalName, legalForm, director, address, vat, registration, email (contact form and order notifications) and phone. |
 | `hosting`, `social` | Legal notice; social links. |
 | `shop` | Currency, referencePrefix, storageKey, shipsTo, processingDays, deliveryDays, returnDays, returnShippingPaidBy, refundDays and paymentMethods. The simple `shippingCents` / `freeShippingFromCents` are used when there are no `shipping.methods`. |
-| `shipping` | `countries` (ISO codes) and `methods[]`: id, title, description, `price`, `freeFrom`, `perItem`, `countries` and `requiresAddress`. Prices are in currency units; the `*Cents` variants are also accepted. |
+| `shipping` | `countries` (ISO codes) and `methods[]`: id, title, description, `price`, `freeFrom`, `perItem`, `countries` and `requiresAddress`. Prices are in currency units; the `*Cents` variants are also accepted. `profiles[]`: delivery prices per country for the products linked to them, see [Delivery prices per product and country](#delivery-prices-per-product-and-country). |
 | `checkout` | `requireTerms`, `requirePhone` and `notes`. |
 | `pages` | Slug per language for shop, cart, delivery, payment, thanks, notice, terms, privacy, cookies, returns and shipping. Set one to `false` to write that page yourself. With `shop: false`, category, collection and tag pages go at `/<lang>/<slug>/` unless the term sets its own `url`. |
 | `titles` | Page titles per language. |
@@ -91,10 +91,34 @@ shopCategories: [textile]
 shopCollections: [summer]
 shopTags: [gift]
 shipping: 2.5               # optional extra delivery cost per unit
+deliveryProfile: print      # optional: delivery prices per country (shop.yaml shipping.profiles)
 translationKey: product-throw
 ```
 
 The cart SKU is `<sku>|<option value>|…`, for example `throw|Large`.
+
+### Delivery prices per product and country
+
+A product without a `deliveryProfile` costs the price of the delivery method, the same in every country. A profile gives its products their own price per country:
+
+```yaml
+shipping:
+  countries: [BE, FR, NL, LU, US]
+  methods:
+    - {id: dhl, title: "DHL", price: 10}
+  profiles:
+    - id: print
+      title: {en: "Large print", fr: "Grand tirage"}
+      prices: {BE: 12, FR: 15, "*": 30}   # "*" = every other country of shipping.countries
+      freeFrom: 0                          # cart total; 0 = never free; left out = as the method
+      perItem: 3                           # per further item; left out = as the method
+```
+
+* The price replaces the one of the cheapest home delivery method. A dearer method (express) keeps its difference. Pickup methods (`requiresAddress: false`) are not changed.
+* Without `"*"`, the product is not delivered to the countries that have no price: the checkout names it and offers no home delivery there.
+* A cart that mixes profiles is one parcel: the highest price is paid once, plus the `perItem` amounts of the other items.
+* The product page shows the cost for the chosen country (`shop/delivery-cost.html`, already in `shop/product.html`; a site with its own product layout includes it itself), the shipping page lists the prices (`shop/delivery-profiles.html`), and the JSON-LD Offer carries them (`shop/schema-merchant.html` with a `page`).
+* Edited in the admin panel under **Delivery prices**, and per product in the product editor. The admin API is `/api/shop/admin/site/delivery`.
 
 ### Pages and partials
 

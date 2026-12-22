@@ -1,0 +1,33 @@
+{{- /* Shipping page: what delivery costs per country for the products that have a delivery
+       profile (shop.yaml shipping.profiles). Nothing when no product has one.
+       dict: intro, note, freeFrom (texts in the page's language). */ -}}
+{{- $d := . -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $names := index hugo.Data.goshop_countries site.Language.Lang | default hugo.Data.goshop_countries.en -}}
+{{- $products := partial "shop/products.html" (dict) -}}
+{{- $rows := slice -}}
+{{- range $profile := $c.shipping.profiles -}}
+  {{- with index (where $products "Params.deliveryProfile" $profile.id) 0 -}}
+    {{- $groups := dict }}{{ $order := slice }}{{ $free := 0 -}}
+    {{- range partial "shop/delivery-costs.html" . -}}
+      {{- if ge .cents 0 -}}
+        {{- $k := string .cents }}{{ $free = .free -}}
+        {{- if not (in $order $k) }}{{ $order = $order | append $k }}{{ end -}}
+        {{- $groups = merge $groups (dict $k (index $groups $k | default slice | append (index $names .country | default .country))) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- range $order }}{{ $rows = $rows | append (dict "title" (partial "shop/t.html" (dict "v" ($profile.title | default $profile.id))) "cents" (int .) "free" $free "countries" (index $groups .)) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- with $rows }}
+<p>{{ $d.intro }}</p>
+<table class="shop-table">
+  <thead><tr><th>{{ i18n "shopProductId" }}</th><th>{{ i18n "shopShipping" }}</th><th>{{ i18n "shopDeliveryTo" }}</th></tr></thead>
+  <tbody>
+  {{- range . }}
+    <tr><td>{{ .title }}</td><td>{{ if eq .cents 0 }}{{ i18n "shopFree" }}{{ else }}{{ partial "shop/price.html" (div (float .cents) 100) }}{{ with .free }}, {{ $d.freeFrom }} {{ partial "shop/price.html" (div (float .) 100) }}{{ end }}{{ end }}</td><td>{{ delimit .countries ", " }}</td></tr>
+  {{- end }}
+  </tbody>
+</table>
+<p>{{ $d.note }}</p>
+{{- end -}}

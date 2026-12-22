@@ -58,16 +58,18 @@ type methodOut struct {
 }
 
 type quoteOut struct {
-	Currency      string      `json:"currency"`
-	Lines         []lineOut   `json:"lines"`
-	Methods       []methodOut `json:"methods"`
-	Method        string      `json:"method,omitempty"`
-	SubtotalCents int64       `json:"subtotal_cents"`
-	ShippingCents int64       `json:"shipping_cents"`
-	DiscountCents int64       `json:"discount_cents,omitempty"`
-	Coupon        string      `json:"coupon,omitempty"`
-	CouponError   string      `json:"coupon_error,omitempty"`
-	TotalCents    int64       `json:"total_cents"`
+	Currency string      `json:"currency"`
+	Lines    []lineOut   `json:"lines"`
+	Methods  []methodOut `json:"methods"`
+	// Undeliverable names the products that are not delivered to the country.
+	Undeliverable []string `json:"undeliverable,omitempty"`
+	Method        string   `json:"method,omitempty"`
+	SubtotalCents int64    `json:"subtotal_cents"`
+	ShippingCents int64    `json:"shipping_cents"`
+	DiscountCents int64    `json:"discount_cents,omitempty"`
+	Coupon        string   `json:"coupon,omitempty"`
+	CouponError   string   `json:"coupon_error,omitempty"`
+	TotalCents    int64    `json:"total_cents"`
 	// StockError names a line that is out of stock (the checkout refuses the cart).
 	StockError string `json:"stock_error,omitempty"`
 }
@@ -158,15 +160,15 @@ func writeErr(w http.ResponseWriter, code int, msg string) {
 func (s *Shop) quote(in cartIn) (catalog.Quote, quoteOut, error) {
 	q, err := s.Catalog.Quote(in.Lang, in.Items, in.Country, in.Method, s.cfg.Rules)
 	out := quoteOut{Currency: q.Currency, Method: q.Method.ID}
-	var units int64
 	for _, it := range q.Items {
-		units += it.Quantity
 		out.Lines = append(out.Lines, lineOut{SKU: it.SKU, Name: it.Name, Options: strings.Join(it.Options, " / "), Quantity: it.Quantity,
 			UnitCents: it.UnitCents, TotalCents: it.UnitCents * it.Quantity, URL: it.Product.URL, Image: it.Image})
 	}
-	for _, m := range s.Catalog.Methods(in.Lang, in.Country) {
+	priced, blocked := s.Catalog.Delivery(in.Lang, in.Country, q.Items)
+	out.Undeliverable = blocked
+	for _, m := range priced {
 		out.Methods = append(out.Methods, methodOut{ID: m.ID, Title: m.Title, Description: m.Description,
-			CostCents: m.ShippingCost(q.SubtotalCents, units), RequiresAddress: m.RequiresAddress})
+			CostCents: m.CostCents, RequiresAddress: m.RequiresAddress})
 	}
 	out.SubtotalCents, out.TotalCents = q.SubtotalCents, q.SubtotalCents
 	if err == nil {

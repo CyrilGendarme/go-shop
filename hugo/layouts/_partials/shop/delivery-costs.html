@@ -1,0 +1,44 @@
+{{- /* Delivery cost of one unit of a product, per country: a slice of
+       (dict "country" "BE" "cents" 500 "free" 7500), in the order of shipping.countries.
+       "cents" is -1 when the product is not delivered there; "free" is the cart total (cents)
+       from which delivery is free (0 = never). Context: the product page, or nil for a product
+       without a delivery profile. Same rules as Catalog.Delivery (catalog/delivery.go), which
+       decides at the checkout: home delivery only, the cheapest method. */ -}}
+{{- $p := . -}}
+{{- $c := partialCached "shop/config.html" "c" -}}
+{{- $countries := $c.shipping.countries | default (slice "BE") -}}
+{{- $extra := 0 -}}
+{{- $profile := false -}}
+{{- if $p -}}
+  {{- $extra = int (math.Round (mul (float ($p.Params.shipping | default 0)) 100)) -}}
+  {{- with $p.Params.deliveryProfile -}}
+    {{- $id := . -}}
+    {{- range $c.shipping.profiles }}{{ if eq .id $id }}{{ $profile = . }}{{ end }}{{ end -}}
+    {{- if not $profile }}{{ warnf "go-shop: %s: deliveryProfile %q is not in shop.yaml shipping.profiles, the delivery method's price is used" $p.Path $id }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $prices := dict -}}
+{{- with $profile }}{{ range $k, $v := .prices }}{{ if ne $v nil }}{{ $prices = merge $prices (dict (upper $k) (int (math.Round (mul (float $v) 100)))) }}{{ end }}{{ end }}{{ end -}}
+{{- $out := slice -}}
+{{- range $cc := $countries -}}
+  {{- $cc = upper $cc -}}
+  {{- $cents := -1 }}{{ $free := 0 -}}
+  {{- range $c.shipping.methods -}}
+    {{- $here := or (not .countries) (in (apply (.countries | default slice) "upper" ".") $cc) -}}
+    {{- if and $here (ne .requiresAddress false) -}}
+      {{- $v := cond (isset . "priceCents") (int (.priceCents | default 0)) (int (math.Round (mul (float (.price | default 0)) 100))) -}}
+      {{- if or (lt $cents 0) (lt $v $cents) -}}
+        {{- $cents = $v -}}
+        {{- $free = cond (isset . "freeFromCents") (int (.freeFromCents | default 0)) (int (math.Round (mul (float (.freeFrom | default 0)) 100))) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $profile (ge $cents 0) -}}
+    {{- $cents = index $prices $cc | default (index $prices "*") -}}
+    {{- if eq (index $prices $cc) 0 }}{{ $cents = 0 }}{{ end -}}
+    {{- if eq $cents nil }}{{ $cents = -1 }}{{ end -}}
+    {{- if isset $profile "freeFrom" }}{{ $free = int (math.Round (mul (float ($profile.freeFrom | default 0)) 100)) }}{{ end -}}
+  {{- end -}}
+  {{- $out = $out | append (dict "country" $cc "cents" $cents "free" $free "extra" $extra) -}}
+{{- end -}}
+{{- return $out -}}

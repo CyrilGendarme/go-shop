@@ -10,5 +10,6 @@ shopCollections: [summer]
 options: [{name: Colour, values: [Sand, Slate]}]
 variants: [{options: {Colour: Slate}, price: 44}]
 translationKey: product-vase
+deliveryProfile: fragile
 ---
 A stoneware vase, thrown by hand.

@@ -72,6 +72,15 @@ shipping:
       price: 0
       countries: [BE]
       requiresAddress: false
+  profiles:                  # delivery price per country of the products linked to it (front matter deliveryProfile)
+    - id: fragile
+      title: {fr: "Objets fragiles", en: "Fragile items"}
+      prices: {BE: 7.5, FR: 12, "*": 15}   # "*" = every other country; without it, not delivered there
+      freeFrom: 0            # 0 = never free; left out: as the delivery method
+      perItem: 2
+    - id: large
+      title: {fr: "Grands colis", en: "Large parcels"}
+      prices: {BE: 20}
 
 checkout:
   requireTerms: true

@@ -8,6 +8,7 @@
       <h1 class="shop-product__title">{{ .Title }}</h1>
       <p class="shop-product__price">{{ partial "shop/price-tag.html" . }}</p>
       <p class="shop-product__vat shop-note">{{ partial "shop/vat-note.html" (dict "shipping" true) }}</p>
+      {{ partial "shop/delivery-cost.html" . }}
       {{ with .Params.summary }}<p class="shop-product__summary">{{ . }}</p>{{ end }}
       {{ partial "shop/add-to-cart.html" . }}
       {{- with partial "shop/terms-of.html" (dict "page" . "kind" "category") }}

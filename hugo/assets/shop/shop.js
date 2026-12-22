@@ -170,6 +170,7 @@ $$('[data-shop-add]').forEach((form) => {
     const v = selects.every((s) => s.value) ? variant() : null;
     const price = v && v.price != null ? v.price : Number(d.price);
     if (priceEl) priceEl.textContent = money(price);
+    emit('shop:price', { sku: d.sku, price });
     const off = soldOut || !!(v && v.disabled);
     if (button) { button.disabled = off; button.textContent = off ? (T.soldOut || '') : (T.add || button.textContent); }
     $('[data-unavailable]', form).hidden = !(v && v.disabled);
@@ -209,6 +210,34 @@ $$('[data-shop-add]').forEach((form) => {
     cart.add({ sku: [d.sku, ...options].join('|'), name: d.name, options: options.join(' / '), price, image: (v && v.image) || d.image, url: d.url, quantity });
     $('[data-added]', form).hidden = false;
   });
+});
+
+/* ---------------- product page: delivery cost per country ---------------- */
+$$('[data-shop-delivery-cost]').forEach((box) => {
+  const sel = $('select', box);
+  const out = $('[data-cost]', box);
+  let price = Number(box.dataset.price) || 0;
+  const show = () => {
+    const o = sel.selectedOptions[0]; if (!o) return;
+    const [c, free, extra] = [Number(o.dataset.cents), Number(o.dataset.free || 0), Number(o.dataset.extra || 0)];
+    const cost = (free > 0 && price >= free ? 0 : c) + extra;
+    out.textContent = c < 0 ? (T.noMethod || '') : cost ? cents(cost, box.dataset.currency) : (T.free || '0');
+    box.classList.toggle('is-off', c < 0);
+  };
+  const has = (cc) => cc && [...sel.options].some((o) => o.value === cc);
+  // The country chosen before, else the region of the browser's language (fr-BE).
+  const st = checkoutState.get();
+  const region = (navigator.languages || [navigator.language]).map((l) => (String(l).match(/-([A-Za-z]{2})$/) || [])[1]?.toUpperCase());
+  const cc = [st.shipping?.country, st.country, ...region].find(has);
+  if (cc) sel.value = cc;
+  sel.addEventListener('change', () => {
+    const now = checkoutState.get();
+    checkoutState.set({ country: sel.value, ...(now.shipping ? { shipping: { ...now.shipping, country: sel.value } } : {}) });
+    show();
+  });
+  const own = box.closest('.shop-product, article, main') || document;
+  document.addEventListener('shop:price', (e) => { if ($('[data-shop-add]', own)?.dataset.sku === e.detail.sku) { price = Math.round(e.detail.price * 100); show(); } });
+  show();
 });
 
 /* ---------------- grids: filters and sort ---------------- */
@@ -332,7 +361,7 @@ if (delivery) {
   const err = $('[data-error]', delivery);
   if (!cart.count()) location.replace(delivery.dataset.cartUrl);
   const saved = checkoutState.get();
-  const addr = saved.shipping || {};
+  const addr = { country: saved.country, ...saved.shipping };
   for (const [k, v] of Object.entries({ email: saved.email, phone: addr.phone, ...addr, notes: saved.notes, coupon: saved.coupon })) {
     if (v && form.elements[k] && form.elements[k].type !== 'radio') form.elements[k].value = v;
   }
@@ -368,6 +397,11 @@ if (delivery) {
     }));
     if (!quote.methods?.length) methodsBox.innerHTML = `<p class="shop-error">${T.noMethod || ''}</p>`;
     else if (!$('input:checked', methodsBox)) { $('input', methodsBox).checked = true; return refresh(); }
+    if (quote.undeliverable?.length) { // these products are not sent to the country
+      const p = document.createElement('p'); p.className = 'shop-error';
+      p.textContent = (T.noMethod || '') + ' ' + quote.undeliverable.join(', ');
+      if (quote.methods?.length) methodsBox.append(p); else methodsBox.replaceChildren(p);
+    }
     needsAddress();
     renderSummary(delivery, quote);
     const cerr = $('[data-coupon-error]', delivery);

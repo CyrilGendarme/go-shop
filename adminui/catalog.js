@@ -144,7 +144,7 @@ const splitList = (v) => String(v || '').split(',').map((x) => x.trim()).filter(
 routes.product = async (key) => {
   if (!(await site())) return editorOff();
   const isNew = !key || key === 'new';
-  const [p0, terms] = await Promise.all([isNew ? null : api('/site/products/' + encodeURIComponent(key)), api('/site/terms')]);
+  const [p0, terms, ship] = await Promise.all([isNew ? null : api('/site/products/' + encodeURIComponent(key)), api('/site/terms'), api('/site/delivery')]);
   const P = p0 || { sku: '', price: 0, images: [], options: [], variants: [], categories: [], collections: [], tags: [], draft: true, langs: {} };
   for (const l of langs()) P.langs[l] = P.langs[l] || { title: '', slug: '', description: '', body: '', missing: true };
   let tab = defLang();
@@ -216,6 +216,8 @@ routes.product = async (key) => {
       <div class="card"><h2>Price</h2><div class="form"><label>SKU <input name="sku" value="${esc(P.sku)}" required pattern="[A-Za-z0-9][A-Za-z0-9._-]*" ${isNew ? '' : 'title="Changing it breaks carts that hold this product"'}></label>
         <div class="form cols"><label>Price <input name="price" inputmode="decimal" required value="${P.price || ''}"></label><label>Before (struck through) <input name="compare_at" inputmode="decimal" value="${P.compare_at || ''}" placeholder="lowest price of the last 30 days"></label></div>
         <div class="form cols"><label>Extra delivery per unit <input name="shipping" inputmode="decimal" value="${P.shipping || ''}"></label><label>Position <input name="weight" type="number" min="0" value="${P.weight || ''}" placeholder="1 = first"></label></div></div></div>
+      <div class="card"><h2>Delivery</h2><div class="form"><label>Delivery price <select name="delivery_profile">${profileOptions(ship, P.delivery_profile)}</select></label>
+        <p class="muted" id="profile-prices"></p><p><a href="#delivery">Edit the delivery prices</a></p></div></div>
       <div class="card"><h2>Collections</h2><div id="terms">${Object.keys(KINDS).map(termBox).join('')}</div></div>
       ${isNew ? '' : `<div class="card"><h2>Stock</h2><p class="muted">Stock is counted on the <a href="#products">Stock &amp; suppliers</a> page.</p></div>`}
     </div>
@@ -224,6 +226,8 @@ routes.product = async (key) => {
   const form = $('#pf');
   const rerender = (sel, html) => { $(sel).innerHTML = html; };
   mountText();
+  const showProfile = () => { $('#profile-prices').textContent = profileSummary(ship, form.elements.delivery_profile.value); };
+  form.elements.delivery_profile.addEventListener('change', showProfile); showProfile();
   const readVariants = () => {
     const rows = $$('#variants tr[data-combo]');
     if (!rows.length) return;
@@ -294,7 +298,7 @@ routes.product = async (key) => {
     const f = new FormData(form);
     const num = (v) => (String(v || '').trim() === '' ? 0 : parseFloat(String(v).replace(',', '.')));
     if (!P.langs[defLang()].title.trim()) { tab = defLang(); $(`[data-tab="${tab}"]`).click(); throw new Error('Give the product a title in ' + defLang().toUpperCase()); }
-    const body = { ...P, sku: f.get('sku').trim(), price: num(f.get('price')), compare_at: num(f.get('compare_at')), shipping: num(f.get('shipping')), weight: parseInt(f.get('weight') || '0', 10) || 0, draft: !f.get('live'),
+    const body = { ...P, sku: f.get('sku').trim(), price: num(f.get('price')), compare_at: num(f.get('compare_at')), shipping: num(f.get('shipping')), delivery_profile: f.get('delivery_profile') || '', weight: parseInt(f.get('weight') || '0', 10) || 0, draft: !f.get('live'),
       options: P.options.filter((o) => o.name && o.values.length), langs: Object.fromEntries(Object.entries(P.langs).filter(([, t]) => t.title.trim())) };
     if (body.compare_at && body.compare_at <= body.price) throw new Error('The "before" price must be higher than the price.');
     const out = isNew ? await api('/site/products', { body }) : await api('/site/products/' + encodeURIComponent(P.key), { method: 'PUT', body });

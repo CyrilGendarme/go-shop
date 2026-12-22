@@ -1,9 +1,12 @@
 {{- /* Merchant fields for a JSON-LD Offer (Google merchant listings), from shop.yaml:
        shippingDetails (cheapest delivery method, shipping.countries or the EU member states)
        and hasMerchantReturnPolicy (shop.returnDays, shop.returnShippingPaidBy).
-       Argument: the currency code. Returns a dict to merge into an Offer. */ -}}
+       Argument: the currency code, or (dict "currency" "EUR" "page" $productPage) so that a
+       product with a delivery profile gets its own prices per country. Returns a dict to merge into an Offer. */ -}}
 {{- $c := partialCached "shop/config.html" "c" -}}
-{{- $currency := (. | default $c.shop.currency) | upper -}}
+{{- $page := false }}{{ $currency := . -}}
+{{- if reflect.IsMap . }}{{ $page = .page }}{{ $currency = .currency }}{{ end -}}
+{{- $currency = ($currency | default $c.shop.currency) | upper -}}
 {{- $countries := $c.shipping.countries | default (slice "AT" "BE" "BG" "HR" "CY" "CZ" "DK" "EE" "FI" "FR" "DE" "GR" "HU" "IE" "IT" "LV" "LT" "LU" "MT" "NL" "PL" "PT" "RO" "SK" "SI" "ES" "SE") -}}
 {{- $rate := -1.0 -}}
 {{- range $c.shipping.methods }}
@@ -13,5 +16,17 @@
 {{- if lt $rate 0.0 }}{{ $rate = 0.0 }}{{ end -}}
 {{- $dest := slice }}{{ range $countries }}{{ $dest = $dest | append (dict "@type" "DefinedRegion" "addressCountry" .) }}{{ end -}}
 {{- $shipping := dict "@type" "OfferShippingDetails" "shippingRate" (dict "@type" "MonetaryAmount" "value" (printf "%.2f" $rate) "currency" $currency) "shippingDestination" $dest -}}
+{{- if $page }}{{ if $page.Params.deliveryProfile -}}
+  {{- /* One OfferShippingDetails per price, with the countries that pay it. */ -}}
+  {{- $price := int (math.Round (mul (float ($page.Params.price | default 0)) 100)) }}{{ $groups := dict }}{{ $order := slice -}}
+  {{- range partial "shop/delivery-costs.html" $page }}{{ if ge .cents 0 -}}
+    {{- $k := string (cond (and (gt .free 0) (ge $price .free)) .extra (add .cents .extra)) -}}
+    {{- if not (in $order $k) }}{{ $order = $order | append $k }}{{ end -}}
+    {{- $groups = merge $groups (dict $k (index $groups $k | default slice | append (dict "@type" "DefinedRegion" "addressCountry" .country))) -}}
+  {{- end }}{{ end -}}
+  {{- $list := slice -}}
+  {{- range $order }}{{ $list = $list | append (dict "@type" "OfferShippingDetails" "shippingRate" (dict "@type" "MonetaryAmount" "value" (printf "%.2f" (div (float .) 100)) "currency" $currency) "shippingDestination" (index $groups .)) }}{{ end -}}
+  {{- with $list }}{{ $shipping = . }}{{ end -}}
+{{- end }}{{ end -}}
 {{- $returns := dict "@type" "MerchantReturnPolicy" "applicableCountry" $countries "returnPolicyCategory" "https://schema.org/MerchantReturnFiniteReturnWindow" "merchantReturnDays" (int ($c.shop.returnDays | default 14)) "returnMethod" "https://schema.org/ReturnByMail" "returnFees" (cond (eq $c.shop.returnShippingPaidBy "seller") "https://schema.org/FreeReturn" "https://schema.org/ReturnShippingFees") -}}
 {{- return (dict "shippingDetails" $shipping "hasMerchantReturnPolicy" $returns) -}}

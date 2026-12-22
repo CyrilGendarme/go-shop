@@ -32,6 +32,7 @@ type Product struct {
 	Price       float64                 `json:"price"`
 	CompareAt   float64                 `json:"compare_at,omitempty"`
 	Shipping    float64                 `json:"shipping,omitempty"`
+	Profile     string                  `json:"delivery_profile,omitempty"` // shop.yaml shipping.profiles id
 	Weight      int                     `json:"weight,omitempty"`
 	Stock       *int64                  `json:"stock,omitempty"`
 	Draft       bool                    `json:"draft"`
@@ -289,6 +290,7 @@ func (s *Site) build(key string, pages []page) *Product {
 	d.Get("price", &p.Price)
 	d.Get("compareAt", &p.CompareAt)
 	d.Get("shipping", &p.Shipping)
+	d.Get(profileField, &p.Profile)
 	d.Get("weight", &p.Weight)
 	var stock int64
 	if d.Get("stock", &stock) {
@@ -534,6 +536,7 @@ func (s *Site) apply(doc *Doc, p *Product, t *Translation, lang, slug string, ex
 		doc.Set("price", p.Price),
 		doc.SetOrDelete("compareAt", p.CompareAt, p.CompareAt == 0),
 		doc.SetOrDelete("shipping", p.Shipping, p.Shipping == 0),
+		doc.SetOrDelete(profileField, p.Profile, p.Profile == ""),
 		doc.SetOrDelete("weight", p.Weight, p.Weight == 0),
 		doc.SetOrDelete("draft", true, !p.Draft),
 		doc.SetList("images", p.Images),
