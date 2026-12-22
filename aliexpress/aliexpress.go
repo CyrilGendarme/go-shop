@@ -1,7 +1,8 @@
 // Package aliexpress is a small client of the AliExpress Open Platform (IOP gateway,
 // api-sg.aliexpress.com) for dropshipping: it places orders at AliExpress for the
 // lines of a paid shop order (aliexpress.ds.order.create), reads their status and
-// tracking numbers (aliexpress.ds.trade.order.get) and reads products to map shop
+// tracking numbers (aliexpress.trade.ds.order.get,
+// aliexpress.ds.order.tracking.get) and reads products to map shop
 // variants to AliExpress SKUs (aliexpress.ds.product.get).
 //
 // Setup: create an app of type "Dropshipping" at https://openservice.aliexpress.com,
@@ -352,8 +353,8 @@ func (c *Client) PlaceOrder(ctx context.Context, po PlaceOrder) ([]string, error
 	}
 	var r struct {
 		Result struct {
-			IsSuccess bool            `json:"is_success"`
-			ErrorCode string          `json:"error_code"`
+			IsSuccess any             `json:"is_success"` // true or "true"
+			ErrorCode any             `json:"error_code"`
 			ErrorMsg  string          `json:"error_msg"`
 			OrderList json.RawMessage `json:"order_list"`
 		} `json:"result"`
@@ -362,12 +363,12 @@ func (c *Client) PlaceOrder(ctx context.Context, po PlaceOrder) ([]string, error
 		return nil, fmt.Errorf("aliexpress: order answer: %w", err)
 	}
 	ids := idList(r.Result.OrderList)
-	if !r.Result.IsSuccess || len(ids) == 0 {
-		msg := strings.TrimSpace(r.Result.ErrorCode + " " + r.Result.ErrorMsg)
+	if text(r.Result.IsSuccess) != "true" || len(ids) == 0 {
+		msg := strings.TrimSpace(text(r.Result.ErrorCode) + " " + r.Result.ErrorMsg)
 		if msg == "" {
 			msg = fmt.Sprintf("%.300s", raw)
 		}
-		return nil, &Error{Code: r.Result.ErrorCode, Message: msg}
+		return nil, &Error{Code: text(r.Result.ErrorCode), Message: msg}
 	}
 	return ids, nil
 }
@@ -434,7 +435,7 @@ func (o OrderInfo) Canceled() bool { return o.Status == "IN_CANCEL" }
 // GetOrder reads an AliExpress order.
 func (c *Client) GetOrder(ctx context.Context, id string) (OrderInfo, error) {
 	q, _ := json.Marshal(map[string]string{"order_id": id})
-	raw, err := c.Call(ctx, "aliexpress.ds.trade.order.get", map[string]string{"single_order_query": string(q)})
+	raw, err := c.Call(ctx, "aliexpress.trade.ds.order.get", map[string]string{"single_order_query": string(q)})
 	if err != nil {
 		return OrderInfo{}, err
 	}
@@ -496,6 +497,7 @@ type SKU struct {
 	PriceCents int64             `json:"price_cents"`
 	Currency   string            `json:"currency"`
 	Stock      int64             `json:"stock"`
+	Image      string            `json:"image,omitempty"`
 }
 
 // Product is the subset of aliexpress.ds.product.get the admin panel shows.
@@ -510,11 +512,12 @@ type Product struct {
 // GetProduct reads an AliExpress product and its SKUs.
 func (c *Client) GetProduct(ctx context.Context, productID, shipTo, currency, lang string) (Product, error) {
 	raw, err := c.Call(ctx, "aliexpress.ds.product.get", map[string]string{"product_id": productID, "ship_to_country": shipTo,
-		"target_currency": currency, "target_language": strings.ToUpper(lang)})
+		"target_currency": currency, "target_language": strings.ToLower(lang)})
 	if err != nil {
 		return Product{}, err
 	}
 	var r struct {
+		Msg    string `json:"rsp_msg"`
 		Result struct {
 			Base struct {
 				Subject string `json:"subject"`
@@ -522,52 +525,35 @@ func (c *Client) GetProduct(ctx context.Context, productID, shipTo, currency, la
 			Media struct {
 				Images string `json:"image_urls"`
 			} `json:"ae_multimedia_info_dto"`
-			SKUs struct {
-				List []struct {
-					ID         any    `json:"id"`
-					SKUID      any    `json:"sku_id"`
-					Attr       string `json:"sku_attr"`
-					Price      string `json:"sku_price"`
-					OfferPrice string `json:"offer_sale_price"`
-					Currency   string `json:"currency_code"`
-					Stock      any    `json:"sku_available_stock"`
-					Props      struct {
-						List []struct {
-							Name  string `json:"sku_property_name"`
-							Value string `json:"sku_property_value"`
-							Def   string `json:"property_value_definition_name"`
-						} `json:"ae_sku_property_d_t_o"`
-					} `json:"ae_sku_property_dtos"`
-				} `json:"ae_item_sku_info_d_t_o"`
-			} `json:"ae_item_sku_info_dtos"`
+			SKUs any `json:"ae_item_sku_info_dtos"`
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(raw, &r); err != nil {
 		return Product{}, fmt.Errorf("aliexpress: product %s: %w", productID, err)
 	}
+	if r.Result.Base.Subject == "" && r.Result.SKUs == nil {
+		return Product{}, fmt.Errorf("aliexpress: product %s: not found, or not sold in %s %s", productID, shipTo, r.Msg)
+	}
 	p := Product{ID: productID, Title: r.Result.Base.Subject}
 	if imgs := strings.Split(r.Result.Media.Images, ";"); len(imgs) > 0 {
 		p.Image = imgs[0]
 	}
-	for _, s := range r.Result.SKUs.List {
-		sku := SKU{Attr: s.Attr, Currency: s.Currency, Properties: map[string]string{}}
-		sku.ID = fmt.Sprint(firstNonNil(s.SKUID, s.ID))
-		price := s.OfferPrice
+	for _, s := range objects(r.Result.SKUs) {
+		sku := SKU{ID: text(firstNonNil(s["sku_id"], s["id"])), Attr: text(s["sku_attr"]), Currency: text(s["currency_code"]), Properties: map[string]string{}}
+		price := text(s["offer_sale_price"])
 		if price == "" {
-			price = s.Price
+			price = text(s["sku_price"])
 		}
-		if f, err := strconv.ParseFloat(price, 64); err == nil {
-			sku.PriceCents = int64(f*100 + 0.5)
-		}
-		if f, err := strconv.ParseFloat(fmt.Sprint(s.Stock), 64); err == nil {
-			sku.Stock = int64(f)
-		}
-		for _, pr := range s.Props.List {
-			v := pr.Def
+		sku.PriceCents, sku.Stock = cents(price), cents(text(s["sku_available_stock"]))/100
+		for _, pr := range objects(s["ae_sku_property_dtos"]) {
+			v := text(pr["property_value_definition_name"])
 			if v == "" {
-				v = pr.Value
+				v = text(pr["sku_property_value"])
 			}
-			sku.Properties[pr.Name] = v
+			sku.Properties[text(pr["sku_property_name"])] = v
+			if img := text(pr["sku_image"]); img != "" {
+				sku.Image = img
+			}
 		}
 		p.SKUs = append(p.SKUs, sku)
 	}

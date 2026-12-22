@@ -182,7 +182,7 @@ You can also skip writing Go entirely: `go run github.com/CyrilGendarme/go-shop/
 
 ## Order management
 
-Everything below runs in the same Go server. State lives in JSON files: orders in `ORDERS_DIR`, the rest in `SHOP_DATA_DIR` (default `$ORDERS_DIR/shop-data`: stock, coupons, webhooks, supplier mappings, invoice counters, the AliExpress token). Back both up.
+Everything below runs in the same Go server. State lives in JSON files: orders in `ORDERS_DIR`, the rest in `SHOP_DATA_DIR` (default `$ORDERS_DIR/shop-data`: stock, coupons, webhooks, supplier mappings, API connections with their keys, invoice counters, the AliExpress token). Back both up.
 
 ### Admin panel
 
@@ -195,7 +195,7 @@ Open `/admin` (`SHOP_ADMIN_PATH` to move it, `-` to turn it off) and sign in wit
 * **Products** and **Collections**: see below.
 * **Stock & suppliers**: stock per product or variant (set, add, untrack), history, supplier mapping.
 * **Coupons**: percent, fixed or free shipping; dates, minimum, uses, once per email, limited to products.
-* **Suppliers**: AliExpress connection, mappings, manual sync.
+* **Suppliers**: API connections (AliExpress, print on demand, custom, parcel tracking), product links, manual sync.
 * **Webhooks & API**: endpoints, test, delivery log, API docs.
 * **Withdrawals** and **Settings**.
 
@@ -233,7 +233,7 @@ To show when a change is live, the deploy writes the commit it put online next t
 
 ### Webhooks
 
-Each order event is POSTed as JSON to the endpoints set in the panel (or `SHOP_WEBHOOKS=url|secret|events;…`): `order.created`, `order.paid`, `order.updated`, `order.status`, `order.shipped`, `order.refunded`, `order.canceled`, `supplier.placed`, `supplier.failed`, `stock.low`. Header `Shop-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`; reject a signature older than five minutes. Failed deliveries are retried after 1 min, 5 min, 30 min, 2 h and 6 h. `webhooks.Verify` checks a signature in Go.
+Each order event is POSTed as JSON to the endpoints set in the panel (or `SHOP_WEBHOOKS=url|secret|events;…`): `order.created`, `order.paid`, `order.updated`, `order.status`, `order.shipped`, `order.refunded`, `order.canceled`, `supplier.placed`, `supplier.failed`, `tracking.updated`, `stock.low`. Header `Shop-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`; reject a signature older than five minutes. Failed deliveries are retried after 1 min, 5 min, 30 min, 2 h and 6 h. `webhooks.Verify` checks a signature in Go.
 
 ### Customer tracking
 
@@ -255,10 +255,31 @@ Set a quantity in the panel (or `stock` in front matter as the starting value). 
 
 The delivery page has a coupon field (`checkout.coupons: false` hides it). The discount is sent to Stripe and PayPal as a discount line. Paid orders get an invoice number `SHOP_INVOICE_PREFIX-YYYY-00001` and a printable invoice page (customer link and admin).
 
+### API connections
+
+**Suppliers** in the panel connects each shop to outside services. The keys are typed there, kept in `SHOP_DATA_DIR/connections.json` (readable by the server's user only) and never sent back to the browser. A connection in the panel wins over the environment variables, also when it is off.
+
+| Service | What it does | Needs |
+| --- | --- | --- |
+| AliExpress | Orders, tracking, product search, delivery services | App key and secret, then **Connect account** |
+| Printful | Orders, tracking, product list | Private token; a store of the type *Manual order / API* |
+| Printify | Orders, tracking, product list | Personal access token; shop id (**Test** lists them) |
+| Gelato | Orders, tracking | API key; per variant a product uid and the address of the print file |
+| Custom API | Any JSON API: order address, sign-in, body template, status, webhook | See below |
+| 17TRACK, AfterShip | Status, expected day and scans of every parcel | API key |
+
+* **Link products** matches the shop's variants with the supplier's. A print-on-demand link is one exact size and colour, so each variant needs its own.
+* Printful, Printify and Gelato orders are drafts until *automatically* is ticked: a sent order is charged to your account.
+* An order is placed once: the reference sent to the supplier is looked up before ordering again.
+* **Webhook** gives the address (with a key) to enter at the service. Without it, orders and parcels are checked every `SHOP_SUPPLIER_SYNC`.
+* When every parcel of an order is delivered the order becomes *delivered*. `tracking.updated` is sent to your webhooks.
+
+Custom API body template: any JSON, with `{{order.reference}}`, `{{order.email}}`, `{{shipping.city}}`… An object with `"$each": "items"` in a list is repeated for every line, with `{{item.sku}}`, `{{item.product_id}}`, `{{item.variant_id}}`, `{{item.quantity}}`. Requests carry an `Idempotency-Key`. Addresses on a private network are refused unless `SHOP_ALLOW_PRIVATE_URLS=1`. A webhook from the API is the same JSON as its status answer, with the order id or the shop reference.
+
 ### AliExpress dropshipping
 
-1. Create an app at [openservice.aliexpress.com](https://openservice.aliexpress.com) (Dropshipping category) and set `ALIEXPRESS_APP_KEY` and `ALIEXPRESS_APP_SECRET`. Callback URL: `https://<site>/api/shop/admin/aliexpress/callback`.
-2. In the panel, **Suppliers → Connect AliExpress**. The token is stored and refreshed.
+1. Create an app at [openservice.aliexpress.com](https://openservice.aliexpress.com) (Dropshipping category) and enter its key and secret in **Suppliers** (or set `ALIEXPRESS_APP_KEY` and `ALIEXPRESS_APP_SECRET`). Callback URL: `https://<site>/api/shop/admin/aliexpress/callback`.
+2. In the panel, **Suppliers → Connect account**. The token is stored and refreshed.
 3. Map each product or variant to an AliExpress product ID and SKU (the panel looks up the SKUs). A variant mapping wins over the product mapping.
 4. When an order is paid, mapped lines are ordered on AliExpress (`aliexpress.ds.order.create`) with the customer's address. Turn it off with `SHOP_AUTO_FULFIL=false` and use **Send to supplier** on the order instead. `ALIEXPRESS_AUTO_PAY=true` pays the AliExpress order from your account; otherwise you pay it in AliExpress.
 5. Every `SHOP_SUPPLIER_SYNC` (default 3 h) the server reads the AliExpress orders: tracking numbers become parcels and the customer gets the shipped email.
@@ -312,7 +333,6 @@ cd exampleSite && hugo && go run ../cmd/shop-server -dir public -langs fr,en
 * VAT per country: prices include taxes; there is no tax breakdown.
 * A separate billing address on the delivery form (the API accepts `billing`).
 * Passwords for customer accounts (customers sign in with an emailed code instead).
-* Suppliers other than AliExpress (the `supplier.Supplier` interface is there for them).
 
 ## Sites using it
 

@@ -1,7 +1,8 @@
 // Package supplier passes paid orders on to suppliers (dropshipping): a mapping says
 // which supplier product/SKU each shop variant is, and a Supplier places the order
-// and later reports its status and tracking numbers. AliExpress is built in
-// (see NewAliExpress); implement Supplier for another one.
+// and later reports its status and tracking numbers. Built in: AliExpress, the
+// print-on-demand services Printful, Printify and Gelato (pod.go) and any JSON API
+// (custom.go); implement Supplier for another one.
 package supplier
 
 import (
@@ -21,9 +22,10 @@ import (
 // admin panel edits it), so supplier links never appear in the public site.
 type Mapping struct {
 	SKU       string `json:"sku"`
-	Supplier  string `json:"supplier"`             // "aliexpress"
-	ProductID string `json:"product_id"`           // AliExpress product id
-	SKUAttr   string `json:"sku_attr,omitempty"`   // AliExpress sku_attr of the variant
+	Supplier  string `json:"supplier"`             // connection id: "aliexpress", "printful", "custom-…"
+	ProductID string `json:"product_id"`           // the supplier's product id (Gelato: productUid)
+	PrintFile string `json:"print_file,omitempty"` // address of the print file (Gelato)
+	SKUAttr   string `json:"sku_attr,omitempty"`   // variant: AliExpress sku_attr, Printful/Printify variant id
 	Shipping  string `json:"shipping,omitempty"`   // logistics service name, e.g. "CAINIAO_STANDARD"
 	Multiply  int64  `json:"multiply,omitempty"`   // supplier units per shop unit (packs), default 1
 	CostCents int64  `json:"cost_cents,omitempty"` // purchase price, for the margin report
@@ -127,6 +129,8 @@ type AliExpress struct {
 	TryToPay    bool
 	// Memo is written on every AliExpress order (e.g. "No invoice or price in the parcel please").
 	Memo string
+	// ShipTo is the country used to look up products and prices (default BE).
+	ShipTo string
 }
 
 // NewAliExpress wraps a client.
@@ -180,12 +184,18 @@ func (a *AliExpress) Refresh(ctx context.Context, so orders.SupplierOrder) (orde
 			return so, err
 		}
 		for _, t := range info.Tracking {
-			if !strings.Contains(so.TrackingNumber, t.Number) {
-				if so.TrackingNumber != "" {
-					so.TrackingNumber += ", "
+			addParcel(&so, orders.Parcel{Carrier: t.Service, Number: t.Number})
+		}
+		if info.Shipped() && !info.Canceled() {
+			// The carrier's scans; not worth failing the refresh for.
+			if parcels, err := a.Client.GetTracking(ctx, id, "en_US"); err == nil {
+				for _, p := range parcels {
+					ev := make([]orders.TrackEvent, 0, len(p.Events))
+					for _, e := range p.Events {
+						ev = append(ev, orders.TrackEvent{Time: e.Time, Text: e.Text})
+					}
+					addParcel(&so, orders.Parcel{Carrier: p.Carrier, Number: p.Number, Events: ev})
 				}
-				so.TrackingNumber += t.Number
-				so.Carrier = t.Service
 			}
 		}
 		switch {
@@ -210,6 +220,61 @@ func (a *AliExpress) Refresh(ctx context.Context, so orders.SupplierOrder) (orde
 	so.Updated = time.Now().UTC()
 	return so, nil
 }
+
+// Test implements Tester.
+func (a *AliExpress) Test(ctx context.Context) (string, error) {
+	t, err := a.Client.Token(ctx)
+	if err != nil {
+		return "", err
+	}
+	if t.Account != "" {
+		return "Connected to the AliExpress account " + t.Account, nil
+	}
+	return "Connected to AliExpress", nil
+}
+
+// Products implements Cataloger (AliExpress product search).
+func (a *AliExpress) Products(ctx context.Context, q string, page int) ([]Product, bool, error) {
+	if strings.TrimSpace(q) == "" {
+		return nil, false, nil // AliExpress has no list without a search
+	}
+	const size = 20
+	found, total, err := a.Client.Search(ctx, q, a.country(), a.currency(), "en_US", page, size)
+	if err != nil {
+		return nil, false, err
+	}
+	var out []Product
+	for _, x := range found {
+		out = append(out, Product{ID: x.ID, Title: x.Title, Image: x.Image})
+	}
+	return out, page*size < total, nil
+}
+
+// Product implements Cataloger.
+func (a *AliExpress) Product(ctx context.Context, id string) (Product, error) {
+	x, err := a.Client.GetProduct(ctx, id, a.country(), a.currency(), "en")
+	if err != nil {
+		return Product{}, err
+	}
+	out := Product{ID: x.ID, Title: x.Title, Image: x.Image}
+	for _, s := range x.SKUs {
+		var names []string
+		for k, v := range s.Properties {
+			names = append(names, k+": "+v)
+		}
+		sort.Strings(names)
+		title := strings.Join(names, ", ")
+		if title == "" {
+			title = x.Title
+		}
+		out.Variants = append(out.Variants, Variant{ID: s.Attr, Title: title, SKU: s.ID, Image: s.Image, CostCents: s.PriceCents, Currency: s.Currency,
+			Stock: fmt.Sprint(s.Stock), Disabled: s.Stock <= 0})
+	}
+	return out, nil
+}
+
+func (a *AliExpress) country() string  { return firstOf(a.ShipTo, "BE") }
+func (a *AliExpress) currency() string { return firstOf(a.PayCurrency, "USD") }
 
 func localeOf(lang string) string {
 	switch lang {

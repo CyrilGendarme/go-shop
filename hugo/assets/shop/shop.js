@@ -494,6 +494,8 @@ function showOrder(result, o) {
     const b = document.createElement('strong'); b.textContent = (T.parcel || '') + ' ' + [sh.carrier, sh.tracking_number].filter(Boolean).join(' ');
     div.append(b, document.createElement('br'));
     if (sh.tracking_url) { const a = document.createElement('a'); a.href = sh.tracking_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = T.trackParcel || sh.tracking_url; div.append(a); }
+    const ev = (sh.events || [])[0];
+    if (ev) { const p = document.createElement('small'); p.textContent = [when(ev.time), ev.text, ev.location].filter(Boolean).join(' · '); div.append(document.createElement('br'), p); }
     return div;
   }));
   renderSummary(result, o);

@@ -151,7 +151,8 @@ type Shop struct {
 	cfg       Config
 	log       *log.Logger
 	mailer    shopmail.Sender
-	suppliers map[string]supplier.Supplier
+	suppliers map[string]supplier.Supplier // Config.Suppliers or environment
+	conns     connState                    // set in the admin panel (connections.go)
 	invoices  *orders.Counter
 	accounts  *accountStore // customer accounts (account.go)
 	secret    []byte

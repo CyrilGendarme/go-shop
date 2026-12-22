@@ -402,8 +402,8 @@ func TestAliExpressFulfilment(t *testing.T) {
 		switch r.Form.Get("method") {
 		case "aliexpress.ds.order.create":
 			w.Write([]byte(`{"aliexpress_ds_order_create_response":{"result":{"is_success":true,"order_list":{"number":[8123456789]}}}}`))
-		case "aliexpress.ds.trade.order.get":
-			w.Write([]byte(`{"aliexpress_ds_trade_order_get_response":{"result":{"order_status":"WAIT_BUYER_ACCEPT_GOODS","logistics_info_list":{"ae_order_logistics_info":[{"logistics_no":"LP00123","logistics_service":"CAINIAO_STANDARD"}]},"order_amount":{"amount":"3.10","currency_code":"USD"}}}}`))
+		case "aliexpress.trade.ds.order.get":
+			w.Write([]byte(`{"aliexpress_trade_ds_order_get_response":{"result":{"order_status":"WAIT_BUYER_ACCEPT_GOODS","logistics_info_list":{"ae_order_logistics_info":[{"logistics_no":"LP00123","logistics_service":"CAINIAO_STANDARD"}]},"order_amount":{"amount":"3.10","currency_code":"USD"}}}}`))
 		}
 	}))
 	defer ae.Close()

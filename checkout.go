@@ -114,6 +114,15 @@ func publicHistory(o *orders.Order) []publicChange {
 	return out
 }
 
+// publicShipments leaves out who supplies the shop and the tracking service's ids.
+func publicShipments(o *orders.Order) []orders.Shipment {
+	out := append([]orders.Shipment(nil), o.Shipments...)
+	for i := range out {
+		out[i].Supplier, out[i].TrackedBy, out[i].TrackedID = "", "", ""
+	}
+	return out
+}
+
 func linesOut(ls []orders.Line) []lineOut {
 	out := make([]lineOut, 0, len(ls))
 	for _, l := range ls {
@@ -127,7 +136,7 @@ func toOrderOut(o *orders.Order, withToken bool) orderOut {
 	out := orderOut{Reference: o.Reference, Status: o.Status, Currency: o.Currency, Email: o.Email, Lines: linesOut(o.Lines),
 		Shipping: o.Shipping, Billing: o.Billing, Method: o.Method, MethodName: o.MethodName,
 		SubtotalCents: o.SubtotalCents, ShippingCents: o.ShippingCents, DiscountCents: o.DiscountCents, Coupon: o.DiscountCode,
-		TotalCents: o.TotalCents, Created: o.Created, Shipments: o.Shipments, History: publicHistory(o), RefundedCents: o.RefundedCents}
+		TotalCents: o.TotalCents, Created: o.Created, Shipments: publicShipments(o), History: publicHistory(o), RefundedCents: o.RefundedCents}
 	if withToken {
 		out.Token = o.Token
 		out.PaymentSKU = strings.Join([]string{OrderSKU, o.Reference, o.Token}, catalog.Sep)

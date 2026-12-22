@@ -60,10 +60,10 @@ tbody tr.click:hover { background: var(--soft); }
 
 .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--soft); color: var(--ink); white-space: nowrap; }
 .badge.paid, .badge.processing { background: #e2efff; color: #12408a; }
-.badge.shipped { background: #efe6ff; color: #5b2a9e; }
+.badge.in_transit, .badge.info_received, .badge.out_for_delivery, .badge.available_for_pickup, .badge.shipped { background: #efe6ff; color: #5b2a9e; }
 .badge.delivered, .badge.ok, .badge.placed { background: #dff3e7; color: #135e37; }
 .badge.pending, .badge.on_hold, .badge.draft { background: #fff1d6; color: #7a4a00; }
-.badge.failed, .badge.canceled, .badge.bad { background: #fde2e0; color: #8c1d16; }
+.badge.failed_attempt, .badge.exception, .badge.expired, .badge.failed, .badge.canceled, .badge.bad { background: #fde2e0; color: #8c1d16; }
 .badge.refunded, .badge.partially_refunded { background: #ececec; color: #444; }
 @media (prefers-color-scheme: dark) { .badge { filter: brightness(.85) saturate(1.2); } }
 .pill { background: var(--bad); color: #fff; border-radius: 999px; font-size: .72rem; padding: 0 .45rem; }

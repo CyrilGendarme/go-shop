@@ -113,7 +113,7 @@ routes.dashboard = async (days = '30') => {
 const orderFilters = { status: '', q: '', from: '', to: '', supplier: '', offset: 0, drafts: false };
 routes.orders = async (preset) => {
   if (preset === 'new') return newOrder();
-  if (preset === 'supplier-failed') { orderFilters.status = ''; orderFilters.supplier = 'aliexpress'; orderFilters.q = ''; }
+  if (preset === 'supplier-failed') { orderFilters.status = ''; orderFilters.supplier = 'failed'; orderFilters.q = ''; }
   else if (preset) { orderFilters.status = preset; orderFilters.drafts = preset.includes('draft'); }
   const statuses = ['', ...ME.statuses];
   view.innerHTML = `
@@ -125,7 +125,7 @@ routes.orders = async (preset) => {
     <label>Search <input name="q" value="${esc(orderFilters.q)}" placeholder="reference, email, name, SKU, tracking…" size="34"></label>
     <label>From <input type="date" name="from" value="${esc(orderFilters.from)}"></label>
     <label>To <input type="date" name="to" value="${esc(orderFilters.to)}"></label>
-    <label>Supplier <select name="supplier"><option value="">any</option><option value="none" ${orderFilters.supplier === 'none' ? 'selected' : ''}>not ordered</option>${ME.suppliers.map((s) => `<option ${orderFilters.supplier === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+    <label>Supplier <select name="supplier"><option value="">any</option><option value="none" ${orderFilters.supplier === 'none' ? 'selected' : ''}>not ordered</option><option value="failed" ${orderFilters.supplier === 'failed' ? 'selected' : ''}>refused</option>${ME.suppliers.map((s) => `<option ${orderFilters.supplier === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" name="drafts" ${orderFilters.drafts ? 'checked' : ''}> drafts</label>
     <button class="btn">Filter</button>
   </form>
@@ -224,7 +224,7 @@ routes.order = async (ref) => {
           ${(o.supplier_orders || []).length ? '<button class="btn small" data-act="sync">Refresh status</button>' : ''}</div></div>
         ${(o.supplier_orders || []).length ? `<table><tbody>${o.supplier_orders.map((s) => `<tr><td>${badge(s.status)}</td><td><b>${esc(s.supplier)}</b> ${esc((s.order_ids || []).join(', '))}<br><small>${esc((s.skus || []).join(', '))}</small>${s.error ? `<br><span class="error">${esc(s.error)}</span>` : ''}${s.tracking_number ? `<br>📦 ${esc(s.carrier)} ${esc(s.tracking_number)}` : ''}</td><td class="n">${s.cost_cents ? esc(money(s.cost_cents, s.currency || cur)) : ''}<br><small>${esc(date(s.updated))}</small></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Not ordered at a supplier. Lines with a supplier mapping are ordered automatically once paid.</p>'}
       </div>
-      <div class="card"><h2>Shipments</h2>${(o.shipments || []).length ? `<table><tbody>${o.shipments.map((s) => `<tr><td>${esc(s.carrier)} ${s.tracking_url ? `<a href="${esc(s.tracking_url)}" target="_blank" rel="noopener">${esc(s.tracking_number)}</a>` : esc(s.tracking_number)}${(s.skus || []).length ? `<br><small>${esc(s.skus.join(', '))}</small>` : ''}</td><td class="n"><small>${esc(date(s.created))}${s.supplier ? ' · ' + esc(s.supplier) : ''}</small></td></tr>`).join('')}</tbody></table>` : '<p class="muted">No shipment yet.</p>'}</div>
+      <div class="card"><h2>Shipments</h2>${(o.shipments || []).length ? `<table><tbody>${o.shipments.map((s) => `<tr><td>${esc(s.carrier)} ${s.tracking_url ? `<a href="${esc(s.tracking_url)}" target="_blank" rel="noopener">${esc(s.tracking_number)}</a>` : esc(s.tracking_number)}${(s.skus || []).length ? `<br><small>${esc(s.skus.join(', '))}</small>` : ''}${parcelNews(s)}</td><td class="n"><small>${esc(date(s.created))}${s.supplier ? ' · ' + esc(s.supplier) : ''}</small></td></tr>`).join('')}</tbody></table>` : '<p class="muted">No shipment yet.</p>'}</div>
       ${(o.refunds || []).length ? `<div class="card"><h2>Refunds</h2><table><tbody>${o.refunds.map((r) => `<tr><td>${esc(date(r.time))}<br><small>${esc(r.reason)} ${r.manual ? '(manual)' : esc(r.provider + ' ' + (r.id || ''))}${r.restocked ? ' · restocked' : ''}</small></td><td class="n">${esc(money(r.amount_cents, cur))}</td></tr>`).join('')}</tbody></table></div>` : ''}
     </div>
     <div class="stack">
@@ -405,44 +405,6 @@ async function editStock(p) {
   const body = f.get('untrack') || f.get('qty') === '' ? { untrack: true } : { quantity: parseInt(f.get('qty'), 10), low_at: parseInt(f.get('low') || '0', 10) };
   await api('/stock/' + encodeURIComponent(f.get('key')), { body }); toast('Stock saved'); routes.products();
 }
-async function editMapping(p) {
-  const m = p.mapping || {};
-  const f = await dialog('Supplier: ' + p.name + (p.options ? ' — ' + p.options : ''), `
-    <p class="muted">When an order with this item is paid, it is ordered at the supplier and shipped to the customer. Leave the product id empty to ship it yourself.</p>
-    <label>Applies to <select name="sku"><option value="${esc(p.sku)}">this variant (${esc(p.sku)})</option>${p.sku !== p.product ? `<option value="${esc(p.product)}" ${m.sku === p.product ? 'selected' : ''}>every variant (${esc(p.product)})</option>` : ''}</select></label>
-    <div class="form cols"><label>Supplier <select name="supplier">${['aliexpress', ...ME.suppliers.filter((s) => s !== 'aliexpress')].map((s) => `<option ${m.supplier === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-    <label>Product id or URL <input name="product_id" value="${esc(m.product_id)}"></label></div>
-    <div class="row"><button type="button" class="btn small" id="lookup">Look up SKUs on AliExpress</button><span id="lk" class="muted"></span></div><div id="skus"></div>
-    <div class="form cols"><label>SKU attributes (sku_attr) <input name="sku_attr" value="${esc(m.sku_attr)}" placeholder="14:193#Black;5:100014064"></label>
-    <label>Shipping service <input name="shipping" value="${esc(m.shipping)}" placeholder="CAINIAO_STANDARD"></label>
-    <label>Units per item <input name="multiply" type="number" min="1" value="${m.multiply || 1}"></label>
-    <label>Purchase price <input name="cost" inputmode="decimal" value="${m.cost_cents ? (m.cost_cents / 100).toFixed(2) : ''}"></label>
-    <label>Currency <input name="currency" value="${esc(m.currency || 'USD')}" size="4"></label></div>
-    <label>Note <input name="note" value="${esc(m.note)}"></label>
-    ${p.mapping ? '<label class="check"><input type="checkbox" name="remove"> Remove this mapping</label>' : ''}`);
-  if (!f) return;
-  if (f.get('remove') || !f.get('product_id')) {
-    if (p.mapping) { await api('/suppliers/mappings/' + encodeURIComponent(m.sku), { method: 'DELETE' }); toast('Mapping removed'); }
-    return routes.products();
-  }
-  const pid = String(f.get('product_id')).replace(/^.*\/item\/(\d+).*$/, '$1');
-  await api('/suppliers/mappings', { body: { sku: f.get('sku'), supplier: f.get('supplier'), product_id: pid, sku_attr: f.get('sku_attr'), shipping: f.get('shipping'),
-    multiply: parseInt(f.get('multiply'), 10) || 1, cost_cents: f.get('cost') ? toCents(f.get('cost')) : 0, currency: f.get('currency'), note: f.get('note') } });
-  toast('Supplier saved'); routes.products();
-}
-document.addEventListener('click', run(async (e) => {
-  if (e.target.id !== 'lookup') return;
-  const form = e.target.closest('form'); const id = form.elements.product_id.value;
-  $('#lk').textContent = 'Loading…';
-  try {
-    const prod = await api('/suppliers/aliexpress/product?id=' + encodeURIComponent(id));
-    $('#lk').textContent = prod.title || '';
-    $('#skus').innerHTML = `<div class="sku-pick">${(prod.skus || []).map((s) => `<label><input type="radio" name="pick" value="${esc(s.sku_attr)}" data-cost="${s.price_cents}" data-cur="${esc(s.currency)}"> ${esc(Object.entries(s.properties || {}).map(([k, v]) => k + ': ' + v).join(', ') || s.sku_attr)} — ${esc(money(s.price_cents, s.currency || 'USD'))} · stock ${s.stock}</label>`).join('')}</div>`;
-    $$('#skus input', form).forEach((r) => r.addEventListener('change', () => {
-      form.elements.sku_attr.value = r.value; form.elements.cost.value = (r.dataset.cost / 100).toFixed(2); if (r.dataset.cur) form.elements.currency.value = r.dataset.cur;
-    }));
-  } catch (err) { $('#lk').textContent = err.message; }
-}));
 routes['stock-history'] = async () => {
   const h = await api('/stock/history');
   view.innerHTML = `<p><a href="#products">← Products</a></p><h1>Stock history</h1><div class="table-wrap"><table><thead><tr><th>Date</th><th>SKU</th><th class="n">Change</th><th class="n">After</th><th>Reason</th></tr></thead><tbody>
@@ -485,33 +447,6 @@ routes.coupons = async () => {
     const c = list[b.dataset.del]; if (!(await confirmBox('Delete ' + c.code + '?', 'Delete'))) return;
     await api('/coupons/' + encodeURIComponent(c.code), { method: 'DELETE' }); toast('Deleted'); routes.coupons();
   })));
-};
-
-/* ---------------- suppliers ---------------- */
-routes.suppliers = async () => {
-  const [st, maps] = await Promise.all([api('/settings'), api('/suppliers/mappings')]);
-  const ae = st.aliexpress; const tok = ae.token || {};
-  const connected = !!tok.access_token;
-  view.innerHTML = `<h1>Suppliers</h1>
-  <div class="grid g2"><div class="card"><h2>AliExpress</h2>
-    ${!ae.configured ? `<p class="notice">Not configured. Create a Dropshipping app at <a href="https://openservice.aliexpress.com" target="_blank" rel="noopener">openservice.aliexpress.com</a>, then set <code>ALIEXPRESS_APP_KEY</code> and <code>ALIEXPRESS_APP_SECRET</code> on the server and restart it.</p>`
-      : `<dl class="kv"><dt>Account</dt><dd>${connected ? badge('ok') + ' ' + esc(tok.account || tok.user_id || 'connected') : badge('bad') + ' not connected'}</dd>
-        ${connected ? `<dt>Token valid until</dt><dd>${esc(date(tok.expires_at))}</dd><dt>Refresh until</dt><dd>${esc(date(tok.refresh_expires_at))}</dd>` : ''}
-        <dt>Automatic ordering</dt><dd>${st.auto_fulfil ? 'on: paid orders are placed right away' : 'off: use “Order at supplier” on each order'}</dd>
-        <dt>Status check</dt><dd>every ${esc(st.supplier_sync)}</dd></dl>
-        <div class="row mt"><button class="btn primary" id="connect">${connected ? 'Reconnect' : 'Connect AliExpress'}</button>${connected ? '<button class="btn danger" id="disconnect">Disconnect</button>' : ''}<button class="btn" id="sync">Check all orders now</button></div>`}
-  </div><div class="card"><h2>How it works</h2><ol>
-    <li>Map each product or variant to an AliExpress product and SKU (Products &amp; stock → Supplier).</li>
-    <li>When an order is paid, mapped lines are ordered at AliExpress with the customer's address (${st.auto_fulfil ? 'automatically' : 'from the order page'}).</li>
-    <li>Pay the AliExpress order (automatically with <code>ALIEXPRESS_AUTO_PAY=1</code>, or in the AliExpress app).</li>
-    <li>Tracking numbers are fetched every ${esc(st.supplier_sync)}; the customer gets the shipping email with the tracking link.</li></ol>
-    <p class="muted">A phone number is needed by AliExpress: make the phone field required in shop.yaml (<code>checkout.requirePhone: true</code>).</p></div></div>
-  <h2 class="mt">Mappings</h2>
-  <div class="table-wrap">${maps.length ? `<table><thead><tr><th>Shop SKU</th><th>Supplier</th><th>Product</th><th>SKU attr</th><th>Shipping</th><th class="n">Cost</th></tr></thead><tbody>
-  ${maps.map((m) => `<tr><td>${esc(m.sku)}</td><td>${esc(m.supplier)}</td><td><a href="https://www.aliexpress.com/item/${esc(m.product_id)}.html" target="_blank" rel="noopener">${esc(m.product_id)}</a></td><td><small>${esc(m.sku_attr)}</small></td><td>${esc(m.shipping)}</td><td class="n">${m.cost_cents ? esc(money(m.cost_cents, m.currency || 'USD')) : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No mapping yet: open Products &amp; stock.</p>'}</div>`;
-  $('#connect')?.addEventListener('click', run(async () => { const r = await api('/suppliers/aliexpress/connect'); location.href = r.url; }));
-  $('#disconnect')?.addEventListener('click', run(async () => { if (await confirmBox('Disconnect AliExpress?', 'Disconnect')) { await api('/suppliers/aliexpress/disconnect', { body: {} }); routes.suppliers(); } }));
-  $('#sync')?.addEventListener('click', run(async () => { const r = await api('/suppliers/sync', { body: {} }); toast(r.updated + ' orders updated'); }));
 };
 
 /* ---------------- webhooks & API ---------------- */

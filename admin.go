@@ -612,10 +612,10 @@ func (s *Shop) productList(lang string) []productRow {
 	return out
 }
 
-func (s *Shop) supplierNames() []string {
+func sortedKeys(m map[string]bool) []string {
 	out := []string{}
-	for n := range s.suppliers {
-		out = append(out, n)
+	for k := range m {
+		out = append(out, k)
 	}
 	sort.Strings(out)
 	return out
@@ -805,9 +805,9 @@ func (s *Shop) withdrawals() []map[string]any {
 
 func (s *Shop) settings() map[string]any {
 	info := s.Catalog.Info()
-	ae := map[string]any{"configured": s.AliExpress != nil}
-	if s.AliExpress != nil {
-		ae["token"] = s.AliExpress.Status()
+	ae := map[string]any{"configured": false}
+	if c := s.aliExpress(); c != nil {
+		ae["configured"], ae["token"] = true, c.Status()
 	}
 	_, smtp := os.LookupEnv("SMTP_HOST")
 	return map[string]any{
@@ -833,7 +833,29 @@ func firstNonEmpty(v ...string) string {
 func (s *Shop) manageSuppliers(w http.ResponseWriter, r *http.Request, parts []string, who string) {
 	m := r.Method
 	p := strings.Join(parts, "/")
+	ae := s.aliExpress()
 	switch {
+	case len(parts) > 0 && parts[0] == "connections":
+		s.manageConnections(w, r, parts[1:])
+	case p == "tracking/sync" && m == http.MethodPost:
+		n, err := s.SyncTracking(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]int{"updated": n})
+	case p == "mappings/bulk" && m == http.MethodPost:
+		var in []supplier.Mapping
+		if !readJSON(w, r, &in) {
+			return
+		}
+		for _, x := range in {
+			if err := s.saveMapping(x); err != nil {
+				fail(w, err)
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]int{"saved": len(in)})
 	case p == "mappings" && m == http.MethodGet:
 		list, err := s.Mappings.List()
 		if err != nil {
@@ -846,7 +868,7 @@ func (s *Shop) manageSuppliers(w http.ResponseWriter, r *http.Request, parts []s
 		if !readJSON(w, r, &in) {
 			return
 		}
-		if err := s.Mappings.Save(in); err != nil {
+		if err := s.saveMapping(in); err != nil {
 			fail(w, err)
 			return
 		}
@@ -865,29 +887,16 @@ func (s *Shop) manageSuppliers(w http.ResponseWriter, r *http.Request, parts []s
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]int{"updated": n})
-	case p == "aliexpress/product" && m == http.MethodGet:
-		if s.AliExpress == nil {
-			writeErr(w, http.StatusNotFound, "AliExpress is not configured (ALIEXPRESS_APP_KEY / ALIEXPRESS_APP_SECRET)")
-			return
-		}
-		q := r.URL.Query()
-		id := aliexpressID(q.Get("id"))
-		prod, err := s.AliExpress.GetProduct(r.Context(), id, firstNonEmpty(q.Get("country"), "BE"), firstNonEmpty(q.Get("currency"), s.Catalog.Currency()), firstNonEmpty(q.Get("lang"), "EN"))
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, err.Error())
-			return
-		}
-		writeJSON(w, http.StatusOK, prod)
 	case p == "aliexpress/connect":
-		if s.AliExpress == nil {
-			writeErr(w, http.StatusNotFound, "AliExpress is not configured (ALIEXPRESS_APP_KEY / ALIEXPRESS_APP_SECRET)")
+		if ae == nil {
+			writeErr(w, http.StatusNotFound, "save the AliExpress app key and secret first")
 			return
 		}
 		cb := s.callbackURL(r)
-		writeJSON(w, http.StatusOK, map[string]string{"url": s.AliExpress.AuthorizeURL(cb, s.sign("aliexpress:"+who, 30*time.Minute)), "callback": cb})
+		writeJSON(w, http.StatusOK, map[string]string{"url": ae.AuthorizeURL(cb, s.sign("aliexpress:"+who, 30*time.Minute)), "callback": cb})
 	case p == "aliexpress/disconnect" && m == http.MethodPost:
-		if s.AliExpress != nil {
-			_ = s.AliExpress.Disconnect()
+		if ae != nil {
+			_ = ae.Disconnect()
 		}
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	default:
@@ -920,12 +929,12 @@ func (s *Shop) callbackURL(r *http.Request) string {
 }
 
 func (s *Shop) handleAliExpressCallback(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	if v, ok := s.verify(q.Get("state")); !ok || !strings.HasPrefix(v, "aliexpress:") || s.AliExpress == nil {
+	q, ae := r.URL.Query(), s.aliExpress()
+	if v, ok := s.verify(q.Get("state")); !ok || !strings.HasPrefix(v, "aliexpress:") || ae == nil {
 		http.Error(w, "invalid or expired request: start again from the admin panel", http.StatusBadRequest)
 		return
 	}
-	if _, err := s.AliExpress.Exchange(r.Context(), q.Get("code")); err != nil {
+	if _, err := ae.Exchange(r.Context(), q.Get("code")); err != nil {
 		http.Error(w, "AliExpress: "+err.Error(), http.StatusBadGateway)
 		return
 	}

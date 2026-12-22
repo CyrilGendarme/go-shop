@@ -22,6 +22,29 @@ type Shipment struct {
 	SKUs           []string  `json:"skus,omitempty"` // empty = the whole order
 	Supplier       string    `json:"supplier,omitempty"`
 	Created        time.Time `json:"created"`
+
+	// Set by a tracking service (17TRACK, AfterShip) or the supplier.
+	Status    string       `json:"status,omitempty"` // tracking.Status
+	ETA       string       `json:"eta,omitempty"`    // expected delivery day, 2006-01-02
+	Events    []TrackEvent `json:"events,omitempty"` // newest first
+	TrackedBy string       `json:"tracked_by,omitempty"`
+	TrackedID string       `json:"tracked_id,omitempty"`
+	Checked   time.Time    `json:"checked,omitempty"`
+}
+
+// TrackEvent is a scan of a parcel by the carrier.
+type TrackEvent struct {
+	Time     time.Time `json:"time"`
+	Text     string    `json:"text"`
+	Location string    `json:"location,omitempty"`
+}
+
+// Parcel is a parcel reported by a supplier.
+type Parcel struct {
+	Carrier string       `json:"carrier,omitempty"`
+	Number  string       `json:"number"`
+	URL     string       `json:"url,omitempty"`
+	Events  []TrackEvent `json:"events,omitempty"`
 }
 
 // Refund is money sent back to the customer.
@@ -43,7 +66,8 @@ type SupplierOrder struct {
 	Status         string    `json:"status"` // placed, failed, shipped, delivered, canceled, or the supplier's own status
 	Error          string    `json:"error,omitempty"`
 	Carrier        string    `json:"carrier,omitempty"`
-	TrackingNumber string    `json:"tracking_number,omitempty"`
+	TrackingNumber string    `json:"tracking_number,omitempty"` // every number, comma separated
+	Parcels        []Parcel  `json:"parcels,omitempty"`
 	CostCents      int64     `json:"cost_cents,omitempty"`
 	Currency       string    `json:"currency,omitempty"`
 	Created        time.Time `json:"created"`
@@ -109,7 +133,7 @@ type Query struct {
 	Email    string    // exact customer email (case-insensitive)
 	From, To time.Time // created between (To exclusive); zero = open
 	Tag      string
-	Supplier string // has a supplier order at this supplier ("none" = none yet)
+	Supplier string // has a supplier order at this supplier ("none" = none yet, "failed" = refused by one)
 	Offset   int
 	Limit    int // 0 = all
 }
@@ -139,7 +163,7 @@ func (q Query) Match(o *Order) bool {
 	if q.Supplier != "" {
 		has := false
 		for _, so := range o.Supplier {
-			has = has || so.Supplier == q.Supplier
+			has = has || so.Supplier == q.Supplier || q.Supplier == "failed" && so.Status == "failed"
 		}
 		if q.Supplier == "none" {
 			has = len(o.Supplier) == 0

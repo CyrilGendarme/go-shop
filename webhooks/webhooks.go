@@ -46,11 +46,12 @@ const (
 	OrderCanceled  = "order.canceled"  // canceled
 	SupplierPlaced = "supplier.placed" // placed at a supplier (AliExpress…)
 	SupplierFailed = "supplier.failed" // the supplier refused the order
+	TrackingUpdated = "tracking.updated" // news about a parcel (17TRACK, AfterShip)
 	StockLow       = "stock.low"       // a SKU reached its alert level
 )
 
 // AllEvents lists the events, for the admin panel.
-var AllEvents = []string{OrderCreated, OrderPaid, OrderUpdated, OrderStatus, OrderShipped, OrderRefunded, OrderCanceled, SupplierPlaced, SupplierFailed, StockLow}
+var AllEvents = []string{OrderCreated, OrderPaid, OrderUpdated, OrderStatus, OrderShipped, OrderRefunded, OrderCanceled, SupplierPlaced, SupplierFailed, TrackingUpdated, StockLow}
 
 // Endpoint receives events.
 type Endpoint struct {

@@ -119,7 +119,7 @@ func (s *Shop) setupServices() error {
 			s.AliExpress = ae.Client
 		}
 	}
-	return nil
+	return s.setupConnections()
 }
 
 // routes registers the order-management endpoints.
@@ -129,6 +129,7 @@ func (s *Shop) routes(mux *http.ServeMux) {
 	mux.HandleFunc(p+"/account/link", s.handleAccountLink)
 	mux.HandleFunc(p+"/account/orders", s.handleAccountOrders)
 	s.accountRoutes(mux)
+	mux.HandleFunc(p+"/hooks/", s.handleHook)
 	mux.HandleFunc(p+"/availability", s.handleAvailability)
 	mux.HandleFunc(p+"/coupon", s.handleCoupon)
 	mux.HandleFunc(p+"/invoice/", s.handleCustomerInvoice)
@@ -142,9 +143,9 @@ func (s *Shop) routes(mux *http.ServeMux) {
 	}
 }
 
-// startBackground starts the supplier sync loop.
+// startBackground starts the supplier and parcel tracking loop.
 func (s *Shop) startBackground() {
-	if len(s.suppliers) == 0 || s.cfg.SupplierSync < 0 {
+	if s.cfg.SupplierSync < 0 {
 		return
 	}
 	go func() {
@@ -154,6 +155,11 @@ func (s *Shop) startBackground() {
 				s.log.Printf("shop: supplier sync: %v", err)
 			} else if n > 0 {
 				s.log.Printf("shop: supplier sync updated %d orders", n)
+			}
+			if n, err := s.SyncTracking(context.Background()); err != nil {
+				s.log.Printf("shop: parcel tracking: %v", err)
+			} else if n > 0 {
+				s.log.Printf("shop: parcel tracking updated %d parcels", n)
 			}
 			time.Sleep(s.cfg.SupplierSync)
 		}
@@ -218,7 +224,7 @@ func (s *Shop) afterPaid(ctx context.Context, ref string) {
 	}
 	s.sendOrderMails(o)
 	s.Webhooks.Send(webhooks.OrderPaid, o.Reference, s.apiOrder(o))
-	if *s.cfg.AutoFulfil && len(s.suppliers) > 0 {
+	if *s.cfg.AutoFulfil && len(s.supplierNames()) > 0 {
 		go func() {
 			if _, err := s.Fulfil(context.Background(), o.Reference, false); err != nil {
 				s.log.Printf("shop: supplier %s: %v", o.Reference, err)
@@ -247,6 +253,7 @@ func (s *Shop) assignInvoice(o *orders.Order) {
 // supplier order yet (retry = also lines whose last attempt failed). It returns the
 // supplier orders placed or failed now.
 func (s *Shop) Fulfil(ctx context.Context, ref string, retry bool) ([]orders.SupplierOrder, error) {
+	defer s.conns.lockOrder(ref)()
 	o, err := s.Orders.Get(ctx, ref)
 	if err != nil {
 		return nil, err
@@ -275,9 +282,9 @@ func (s *Shop) Fulfil(ctx context.Context, ref string, retry bool) ([]orders.Sup
 	var out []orders.SupplierOrder
 	var errs []string
 	for name, items := range groups {
-		sp, ok := s.suppliers[name]
+		sp, ok := s.supplierNamed(name)
 		if !ok {
-			errs = append(errs, "supplier "+name+" is not configured")
+			errs = append(errs, "supplier "+name+" is not connected or is turned off")
 			continue
 		}
 		so, perr := sp.Place(ctx, o, items)
@@ -326,87 +333,6 @@ func (s *Shop) Fulfil(ctx context.Context, ref string, retry bool) ([]orders.Sup
 	return out, nil
 }
 
-// SyncSuppliers refreshes open supplier orders: tracking numbers become shipments
-// (the customer gets the "shipped" email), finished orders become delivered.
-func (s *Shop) SyncSuppliers(ctx context.Context) (int, error) {
-	list, err := s.Orders.List(ctx)
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, o := range list {
-		changed, err := s.syncOrder(ctx, o.Reference)
-		if err != nil {
-			s.log.Printf("shop: supplier sync %s: %v", o.Reference, err)
-		}
-		if changed {
-			n++
-		}
-	}
-	return n, nil
-}
-
-func (s *Shop) syncOrder(ctx context.Context, ref string) (bool, error) {
-	o, err := s.Orders.Get(ctx, ref)
-	if err != nil {
-		return false, err
-	}
-	if !o.Status.IsPaid() {
-		return false, nil
-	}
-	var updated []orders.SupplierOrder
-	changed := false
-	for _, so := range o.Supplier {
-		sp, ok := s.suppliers[so.Supplier]
-		if !ok || !supplier.Open(so) || len(so.OrderIDs) == 0 {
-			updated = append(updated, so)
-			continue
-		}
-		nso, err := sp.Refresh(ctx, so)
-		if err != nil {
-			return false, err
-		}
-		if nso.Status != so.Status || nso.TrackingNumber != so.TrackingNumber {
-			changed = true
-		}
-		updated = append(updated, nso)
-	}
-	if !changed {
-		return false, nil
-	}
-	var newShipments []orders.Shipment
-	o, err = s.Orders.Update(ctx, ref, func(o *orders.Order) error {
-		o.Supplier = updated
-		allShipped, allDelivered := len(updated) > 0, len(updated) > 0
-		for _, so := range updated {
-			if so.TrackingNumber != "" && !hasTracking(o, so.TrackingNumber) {
-				sh := orders.Shipment{ID: orders.NewToken()[:8], Carrier: so.Carrier, TrackingNumber: so.TrackingNumber,
-					TrackingURL: TrackingURL(so.Carrier, so.TrackingNumber), SKUs: so.SKUs, Supplier: so.Supplier, Created: time.Now().UTC()}
-				o.Shipments = append(o.Shipments, sh)
-				newShipments = append(newShipments, sh)
-			}
-			allShipped = allShipped && (so.Status == supplier.Shipped || so.Status == supplier.Delivered)
-			allDelivered = allDelivered && so.Status == supplier.Delivered
-		}
-		switch {
-		case allDelivered && o.Status != orders.Delivered && mappedAll(s, o):
-			o.DeliveredAt = time.Now().UTC()
-			o.SetStatus(orders.Delivered, "delivered (supplier)")
-		case allShipped && o.Status != orders.Shipped && o.Status != orders.Delivered && mappedAll(s, o):
-			o.SetStatus(orders.Shipped, "shipped by the supplier")
-		}
-		return nil
-	})
-	if err != nil {
-		return false, err
-	}
-	for _, sh := range newShipments {
-		s.sendStatusMail(o, mailShipped, &sh)
-		s.Webhooks.Send(webhooks.OrderShipped, o.Reference, map[string]any{"order": s.apiOrder(o), "shipment": sh})
-	}
-	return true, nil
-}
-
 // mappedAll: every line of the order is handled by a supplier order.
 func mappedAll(s *Shop, o *orders.Order) bool {
 	have := map[string]bool{}
@@ -421,15 +347,6 @@ func mappedAll(s *Shop, o *orders.Order) bool {
 		}
 	}
 	return true
-}
-
-func hasTracking(o *orders.Order, number string) bool {
-	for _, sh := range o.Shipments {
-		if sh.TrackingNumber == number {
-			return true
-		}
-	}
-	return false
 }
 
 // TrackingURL returns a tracking page for a carrier and number (17track when the

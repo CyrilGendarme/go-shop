@@ -285,6 +285,7 @@ func (s *Shop) AddShipment(ctx context.Context, ref string, sh orders.Shipment, 
 		s.sendStatusMail(o, mailShipped, &sh)
 	}
 	s.Webhooks.Send(webhooks.OrderShipped, ref, map[string]any{"order": s.apiOrder(o), "shipment": sh})
+	s.trackSoon(ref)
 	return o, nil
 }
 
