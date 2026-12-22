@@ -1,7 +1,9 @@
 {{- /* Thank-you page: payment status (go-payments) and the order summary; empties the cart. */ -}}
 {{- $c := partialCached "shop/config.html" "c" -}}
 <div class="shop-order" data-shop-order data-api="{{ $c.endpoints.api }}">
-  {{ partial "payments-status.html" (dict "endpoint" $c.endpoints.payments "checking" (i18n "shopChecking")) }}
+  {{ partial "payments-status.html" (dict "endpoint" $c.endpoints.payments "checking" (i18n "shopChecking")
+      "texts" (dict "succeeded" (i18n "shopStatus_paid") "pending" (i18n "shopStatus_pending")
+        "failed" (i18n "shopStatus_failed") "canceled" (i18n "shopStatus_canceled"))) }}
   <div data-order hidden>
     <p>{{ i18n "shopOrderRef" }} <strong data-ref></strong></p>
     <p data-order-email-row>{{ i18n "shopMailSent" }} <strong data-email></strong></p>
