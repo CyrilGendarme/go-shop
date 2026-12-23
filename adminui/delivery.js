@@ -1,12 +1,30 @@
-// go-shop admin: delivery prices per country. A delivery profile holds the prices, each
-// product is linked to one (or to none: the shop's standard delivery price).
+// go-shop admin: delivery. The delivery methods hold the shop's standard prices and the
+// amount from which delivery is free, the countries are where the shop delivers. A price
+// list (profile) holds prices per country for the products linked to it.
 // Loaded after admin.js and catalog.js (uses their helpers).
 'use strict';
 
 const countryName = (cc) => { try { return new Intl.DisplayNames(undefined, { type: 'region' }).of(cc) || cc; } catch { return cc; } };
 const amountText = (v) => (v ? money(Math.round(v * 100)) : 'free');
+// The countries the shop pages have a translated name for (hugo/data/goshop_countries.yaml).
+const COUNTRIES = 'AT BE BG CA CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IT LT LU LV MC MT NL NO PL PT RO SE SI SK US'.split(' ');
+const byName = (codes) => codes.map((cc) => [cc, countryName(cc)]).sort((a, b) => a[1].localeCompare(b[1]));
+const priceField = (f) => (k, label) => {
+  const s = String(f.get(k) || '').trim().replace(',', '.');
+  if (s === '') return undefined;
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new Error(`${label}: "${f.get(k)}" is not a price`);
+  return parseFloat(s);
+};
+const textFields = (f, name) => Object.fromEntries(langs().map((l) => [l, (f.get(`${name}_${l}`) || '').trim()]).filter(([, v]) => v));
+const guardForm = (form) => { // warns before leaving with unsaved changes
+  let dirty = false;
+  form.addEventListener('input', () => { dirty = true; });
+  window.onbeforeunload = () => (dirty ? true : undefined);
+  window.addEventListener('hashchange', () => { window.onbeforeunload = null; }, { once: true });
+  return () => { dirty = false; };
+};
 const standardText = (d) => {
-  const m = [...d.methods].sort((a, b) => a.price - b.price)[0];
+  const m = d.methods.filter((x) => !x.pickup).sort((a, b) => a.price - b.price)[0];
   return m ? `${tr(m.title) || m.id}, ${amountText(m.price)}${m.price && m.free_from ? `, free from ${amountText(m.free_from)}` : ''}` : 'free';
 };
 const profileOptions = (d, id) => `<option value="">Standard (${esc(standardText(d))})</option>`
@@ -30,20 +48,41 @@ function profileSummary(d, id) {
   return out.join(' · ');
 }
 
-routes.delivery = async (id) => {
+routes.delivery = async (id, sub) => {
   if (!(await site())) return editorOff();
   const [d, products] = await Promise.all([api('/site/delivery'), api('/site/products')]);
+  if (id === 'method' && sub) return editMethod(d, sub === 'new' ? null : d.methods.find((m) => m.id === sub));
   if (id) return editProfile(d, id === 'new' ? null : d.profiles.find((p) => p.id === id));
   const pname = (p) => (p.langs[defLang()] || Object.values(p.langs)[0] || {}).title || p.sku;
   const linked = d.profiles.reduce((n, p) => n + p.products.length, 0);
-  view.innerHTML = `<div class="row between"><h1>Delivery prices</h1><a class="btn primary" href="#delivery/new">New delivery price</a></div>
-  <p class="muted">Make one delivery price list per kind of parcel (T-shirt, large print…), with a price per country, then link your products to it. When a cart mixes several lists, the customer pays the highest price once.</p>
+  const limited = (m) => (m.countries?.length ? (m.countries.length > 4 ? `${m.countries.length} countries` : m.countries.map(countryName).join(', ')) : 'every delivery country');
+  view.innerHTML = `<h1>Delivery</h1>
+  <div class="row between"><h2>Delivery methods and standard prices</h2><a class="btn" href="#delivery/method/new">New delivery method</a></div>
+  <p class="muted">What the customer pays when a product has no price list of its own. Set here the cart total from which delivery is free.</p>
+  <div class="table-wrap"><table><thead><tr><th>Name</th><th class="n">Price</th><th>Free delivery</th><th>Where</th><th></th></tr></thead><tbody>
+  ${d.methods.map((m, i) => `<tr><td><b>${esc(tr(m.title) || m.id)}</b>${tr(m.description) ? `<br><small>${esc(tr(m.description))}</small>` : ''}</td><td class="n">${esc(amountText(m.price))}${m.per_item ? `<br><small>+ ${esc(amountText(m.per_item))} per extra item</small>` : ''}</td>
+    <td>${!m.price ? 'always' : m.free_from ? `from ${esc(amountText(m.free_from))}` : 'never'}</td><td>${m.pickup ? 'pickup, ' : ''}${esc(limited(m))}</td>
+    <td class="n"><a class="btn small" href="#delivery/method/${encodeURIComponent(m.id)}">Edit</a> <button class="btn small danger" data-del-method="${i}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No delivery method yet.</td></tr>'}
+  </tbody></table></div>
+  <div class="row between mt"><h2>Delivery countries (${d.countries.length})</h2><button class="btn" id="countries">Change</button></div>
+  <p class="muted">${esc(byName(d.countries).map((x) => x[1]).join(', '))}</p>
+  <div class="row between mt"><h2>Price lists per country</h2><a class="btn" href="#delivery/new">New price list</a></div>
+  <p class="muted">Make one list per kind of parcel (T-shirt, large print…), with a price per country, then link your products to it. When a cart mixes several lists, the customer pays the highest price once.</p>
   <div class="table-wrap"><table><thead><tr><th>Name</th><th>Prices</th><th class="n">Products</th><th></th></tr></thead><tbody>
-  ${d.profiles.map((p, i) => `<tr><td><b>${esc(tr(p.title) || p.id)}</b><br><small><code>${esc(p.id)}</code></small></td><td>${esc(profileSummary(d, p.id))}${p.free_from ? `<br><small>free from ${esc(amountText(p.free_from))}</small>` : ''}${p.per_item ? `<br><small>+ ${esc(amountText(p.per_item))} per extra item</small>` : ''}</td><td class="n">${p.products.length}</td>
+  ${d.profiles.map((p, i) => `<tr><td><b>${esc(tr(p.title) || p.id)}</b><br><small><code>${esc(p.id)}</code></small></td><td>${esc(profileSummary(d, p.id))}${p.free_from != null ? `<br><small>${p.free_from ? `free from ${esc(amountText(p.free_from))}` : 'never free'}</small>` : ''}${p.per_item ? `<br><small>+ ${esc(amountText(p.per_item))} per extra item</small>` : ''}</td><td class="n">${p.products.length}</td>
     <td class="n"><button class="btn small" data-members="${i}">Products</button> <a class="btn small" href="#delivery/${encodeURIComponent(p.id)}">Edit</a> <button class="btn small danger" data-del="${i}">Delete</button></td></tr>`).join('')}
   <tr><td><b>Standard</b><br><small>products without a list</small></td><td>${esc(standardText(d))}</td><td class="n">${Math.max(0, products.length - linked)}</td><td></td></tr>
-  </tbody></table></div>
-  <p class="muted">The standard price and the ${d.countries.length} delivery countries are set in <code>shop.yaml</code> (shipping).</p>`;
+  </tbody></table></div>`;
+  $('#countries').addEventListener('click', run(async () => {
+    const f = await dialog('Delivery countries', `<div class="members">${byName([...new Set([...COUNTRIES, ...d.countries])]).map(([cc, name]) => `<label class="check"><input type="checkbox" name="cc" value="${esc(cc)}" ${d.countries.includes(cc) ? 'checked' : ''}> ${esc(name)}</label>`).join('')}</div>`, 'Save');
+    if (!f) return;
+    await api('/site/delivery/countries', { method: 'PUT', body: { countries: f.getAll('cc') } }); changed(); toast('Saved. Publishing…'); routes.delivery();
+  }));
+  $$('[data-del-method]', view).forEach((b) => b.addEventListener('click', run(async () => {
+    const m = d.methods[b.dataset.delMethod];
+    if (!(await confirmBox(`Delete the delivery method "${tr(m.title) || m.id}"?`, 'Delete'))) return;
+    await api('/site/delivery/methods/' + encodeURIComponent(m.id), { method: 'DELETE' }); changed(); toast('Deleted'); routes.delivery();
+  })));
   $$('[data-del]', view).forEach((b) => b.addEventListener('click', run(async () => {
     const p = d.profiles[b.dataset.del];
     if (!(await confirmBox(`Delete "${tr(p.title) || p.id}"? Its ${p.products.length} product(s) go back to the standard delivery price.`, 'Delete'))) return;
@@ -60,16 +99,54 @@ routes.delivery = async (id) => {
   })));
 };
 
+function editMethod(d, m) {
+  const isNew = !m;
+  m = m || { id: '', title: {}, description: {}, price: 0 };
+  const val = (v) => (v ? String(v) : '');
+  const def = defLang();
+  const others = langs().filter((l) => l !== def);
+  const only = m.countries || [];
+  const text = (l) => `<label>Name (${esc(l.toUpperCase())}) <input name="title_${esc(l)}" value="${esc(l === def ? tr(m.title) : m.title[l] || '')}" ${l === def ? 'required placeholder="Standard delivery"' : ''}></label>
+    <label>Note (${esc(l.toUpperCase())}) <input name="description_${esc(l)}" value="${esc(l === def ? tr(m.description || {}) : m.description?.[l] || '')}" ${l === def ? 'placeholder="2 to 3 working days"' : ''}></label>`;
+  view.innerHTML = `<p><a href="#delivery">← Delivery</a></p>
+  <form id="mf" class="stack" novalidate>
+  <div class="row between"><h1>${isNew ? 'New delivery method' : esc(tr(m.title) || m.id)}</h1><button class="btn primary" type="submit">${isNew ? 'Create' : 'Save'}</button></div>
+  <div class="card"><h2>Price (${esc(ME.currency || 'EUR')})</h2><div class="form cols">
+    <label>Price <input name="price" inputmode="decimal" value="${isNew ? '' : esc(String(m.price))}" required> <small>0 = always free</small></label>
+    <label>Free from this cart total <input name="free_from" inputmode="decimal" value="${val(m.free_from)}" placeholder="never free"> <small>products only, before any coupon</small></label>
+    <label>Per extra item <input name="per_item" inputmode="decimal" value="${val(m.per_item)}" placeholder="0"> <small>added for each further item</small></label></div>
+    <p class="muted">A price list per country replaces this price for its products. It also follows the free delivery amount above, unless it has its own.</p></div>
+  <div class="card"><h2>Name</h2><div class="form cols">${text(def)}</div>
+    ${others.length ? `<details><summary>Other languages</summary><div class="form cols mt">${others.map(text).join('')}</div></details>` : ''}</div>
+  <div class="card"><h2>Where</h2><div class="form"><label class="check"><input type="checkbox" name="pickup" ${m.pickup ? 'checked' : ''}> Pickup: the customer collects the order, no address asked</label></div>
+    <details ${only.length ? 'open' : ''}><summary>Only for some countries</summary><p class="muted">Nothing ticked = every delivery country.</p>
+    <div class="form cols prices">${byName(d.countries).map(([cc, name]) => `<label class="check"><input type="checkbox" name="cc" value="${esc(cc)}" ${only.includes(cc) ? 'checked' : ''}> ${esc(name)}</label>`).join('')}</div></details></div>
+  </form>`;
+  const form = $('#mf');
+  const saved = guardForm(form);
+  form.addEventListener('submit', run(async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const num = priceField(f);
+    const title = textFields(f, 'title');
+    if (!title[def]) throw new Error('Give it a name');
+    const price = num('price', 'Price');
+    if (price === undefined) throw new Error('Give a price, or 0 for free delivery');
+    const method = { id: m.id, title, description: textFields(f, 'description'), price, free_from: num('free_from', 'Free from') || 0, per_item: num('per_item', 'Per extra item') || 0, countries: f.getAll('cc'), pickup: !!f.get('pickup') };
+    await api('/site/delivery/methods', { body: { old_id: m.id, method } });
+    saved(); changed(); toast('Saved. Publishing…'); go('delivery');
+  }));
+}
+
 function editProfile(d, p) {
   const isNew = !p;
   p = p || { id: '', title: {}, prices: {}, products: [] };
-  const list = [...d.countries, ...Object.keys(p.prices).filter((cc) => cc !== '*' && !d.countries.includes(cc))]
-    .map((cc) => [cc, countryName(cc)]).sort((a, b) => a[1].localeCompare(b[1]));
+  const list = byName([...d.countries, ...Object.keys(p.prices).filter((cc) => cc !== '*' && !d.countries.includes(cc))]);
   const val = (v) => (v == null ? '' : String(v));
   const others = langs().filter((l) => l !== defLang());
-  view.innerHTML = `<p><a href="#delivery">← Delivery prices</a></p>
+  view.innerHTML = `<p><a href="#delivery">← Delivery</a></p>
   <form id="df" class="stack" novalidate>
-  <div class="row between"><h1>${isNew ? 'New delivery price' : esc(tr(p.title) || p.id)}</h1><button class="btn primary" type="submit">${isNew ? 'Create' : 'Save'}</button></div>
+  <div class="row between"><h1>${isNew ? 'New price list' : esc(tr(p.title) || p.id)}</h1><button class="btn primary" type="submit">${isNew ? 'Create' : 'Save'}</button></div>
   <div class="card"><div class="form cols"><label>Name (${esc(defLang().toUpperCase())}) <input name="title_${esc(defLang())}" value="${esc(tr(p.title))}" required placeholder="T-shirt, large print…"></label>
     <label>Free from this cart total <input name="free_from" inputmode="decimal" value="${val(p.free_from)}" placeholder="as the standard delivery"> <small>0 = never free</small></label>
     <label>Per extra item <input name="per_item" inputmode="decimal" value="${val(p.per_item)}" placeholder="as the standard delivery"> <small>added for each further item</small></label></div>
@@ -81,27 +158,19 @@ function editProfile(d, p) {
     <div class="form cols prices">${list.map(([cc, name]) => `<label>${esc(name)}${d.countries.includes(cc) ? '' : ' <small>(not a delivery country)</small>'} <input name="price_${esc(cc)}" data-price inputmode="decimal" value="${val(p.prices[cc])}"></label>`).join('')}</div></div>
   </form>`;
   const form = $('#df');
-  let dirty = false;
+  const saved = guardForm(form);
   const hint = () => { const v = form.elements['price_*'].value.trim(); $$('[data-price]', form).forEach((i) => { i.placeholder = v || 'not delivered'; }); };
   form.elements['price_*'].addEventListener('input', hint); hint();
-  form.addEventListener('input', () => { dirty = true; });
   form.addEventListener('submit', run(async (e) => {
     e.preventDefault();
     const f = new FormData(form);
-    const num = (k, label) => {
-      const s = String(f.get(k) || '').trim().replace(',', '.');
-      if (s === '') return undefined;
-      if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new Error(`${label}: "${f.get(k)}" is not a price`);
-      return parseFloat(s);
-    };
-    const title = Object.fromEntries(langs().map((l) => [l, (f.get('title_' + l) || '').trim()]).filter(([, v]) => v));
+    const num = priceField(f);
+    const title = textFields(f, 'title');
     if (!title[defLang()]) throw new Error('Give it a name');
     const prices = {};
     for (const [cc, name] of [['*', 'All other countries'], ...list]) { const v = num('price_' + cc, name); if (v !== undefined) prices[cc] = v; }
     const profile = { id: p.id, title, prices, free_from: num('free_from', 'Free from'), per_item: num('per_item', 'Per extra item') };
     await api('/site/delivery', { body: { old_id: p.id, profile } });
-    dirty = false; changed(); toast('Saved. Publishing…'); go('delivery');
+    saved(); changed(); toast('Saved. Publishing…'); go('delivery');
   }));
-  window.onbeforeunload = () => (dirty ? true : undefined);
-  window.addEventListener('hashchange', () => { window.onbeforeunload = null; }, { once: true });
 }

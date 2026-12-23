@@ -31,7 +31,7 @@ pre { background: var(--soft); padding: .75rem; border-radius: 8px; overflow: au
   .app { grid-template-columns: 1fr; }
   .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; }
   .side-foot { margin: 0; flex-direction: row; }
-  .view { padding: 1rem; }
+  .view { padding: 1rem; min-width: 0; }
 }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }

@@ -85,3 +85,75 @@ checkout:
 		t.Errorf("shop.yaml not back to the original:\n%s", y)
 	}
 }
+
+func TestDeliveryMethodsAndCountries(t *testing.T) {
+	s := site(t)
+	const rest = "\n# checkout rules\ncheckout:\n  notes: true\n"
+	write(t, s.Dir, "data/shop.yaml", `site: {name: "X"}
+
+shipping:                    # flat rate
+  countries: [BE, FR, "NO", LU]   # delivery zone
+  methods:
+    - id: std
+      title: {en: "Standard", fr: "Standard"}
+      priceCents: 1000
+      freeFromCents: 7500
+`+rest)
+	std := DeliveryMethod{Title: map[string]string{"en": "Post", "fr": "Poste"}, Price: 4.9, FreeFrom: 50}
+	if id, err := s.SaveMethod("std", std); err != nil || id != "std" {
+		t.Fatal(id, err)
+	}
+	pick := DeliveryMethod{Title: map[string]string{"en": "Pickup", "fr": "Retrait"}, Countries: []string{"BE", "NO"}, Pickup: true}
+	if id, err := s.SaveMethod("", pick); err != nil || id != "pickup" {
+		t.Fatal(id, err)
+	}
+	if _, err := s.SaveMethod("", pick); err == nil {
+		t.Error("duplicate accepted")
+	}
+	for name, m := range map[string]DeliveryMethod{
+		"no name": {Price: 1}, "negative": {Title: std.Title, Price: -1}, "outside": {Title: std.Title, Countries: []string{"US"}},
+	} {
+		if _, err := s.SaveMethod("std", m); err == nil {
+			t.Error(name, "accepted")
+		}
+	}
+	y := read(t, s.Dir, "data/shop.yaml")
+	for _, want := range []string{"# flat rate", "# delivery zone", rest, "price: 4.9", "freeFrom: 50", `countries: [BE, "NO"]`, "requiresAddress: false"} {
+		if !strings.Contains(y, want) {
+			t.Errorf("shop.yaml lacks %q:\n%s", want, y)
+		}
+	}
+	if strings.Contains(y, "Cents") {
+		t.Errorf("old amounts left:\n%s", y)
+	}
+	// Countries: order kept, new ones last, methods follow.
+	if err := s.SaveCountries([]string{"US", "LU", "BE"}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.Delivery()
+	if err != nil || strings.Join(d.Countries, " ") != "BE LU US" || strings.Join(d.Methods[1].Countries, " ") != "BE" || !d.Methods[1].Pickup || d.Methods[0].FreeFrom != 50 {
+		t.Fatalf("delivery %+v %v", d, err)
+	}
+	for _, l := range [][]string{nil, {"*"}, {"LU"}} { // LU alone would open the pickup method to every country
+		if s.SaveCountries(l) == nil {
+			t.Error(l, "accepted")
+		}
+	}
+	if s.DeleteMethod("std") == nil {
+		t.Error("the last home delivery was deleted")
+	}
+	if err := s.DeleteMethod("pickup"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteMethod("pickup"); err != ErrNotFound {
+		t.Error(err)
+	}
+	// Free again: no amount left behind.
+	std.FreeFrom, std.Price = 0, 0
+	if _, err := s.SaveMethod("std", std); err != nil {
+		t.Fatal(err)
+	}
+	if y := read(t, s.Dir, "data/shop.yaml"); strings.Contains(y, "freeFrom") || !strings.Contains(y, "price: 0") {
+		t.Error(y)
+	}
+}

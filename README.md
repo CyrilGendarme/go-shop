@@ -118,7 +118,7 @@ shipping:
 * Without `"*"`, the product is not delivered to the countries that have no price: the checkout names it and offers no home delivery there.
 * A cart that mixes profiles is one parcel: the highest price is paid once, plus the `perItem` amounts of the other items.
 * The customer chooses the country at the delivery step and can change it on the payment page, where the price follows. A country other than the address's one asks for a new address before the order. The shipping page lists the prices (`shop/delivery-profiles.html`), and the JSON-LD Offer carries them (`shop/schema-merchant.html` with a `page`).
-* Edited in the admin panel under **Delivery prices**, and per product in the product editor. The admin API is `/api/shop/admin/site/delivery`.
+* Edited in the admin panel under **Delivery**, with the delivery methods (standard price, free from a cart total, per extra item, countries) and the delivery countries; the list is chosen per product in the product editor. The admin API is `/api/shop/admin/site/delivery`.
 
 ### Pages and partials
 

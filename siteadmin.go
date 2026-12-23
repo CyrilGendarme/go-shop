@@ -277,6 +277,38 @@ func (s *Shop) manageSite(w http.ResponseWriter, r *http.Request, parts []string
 			return
 		}
 		ok(map[string]string{"id": id}, "save delivery profile "+id+" ("+who+")")
+	case sub == "delivery" && n == 2 && parts[1] == "countries" && m == http.MethodPut:
+		var in struct {
+			Countries []string `json:"countries"`
+		}
+		if !readJSON(w, r, &in) {
+			return
+		}
+		if err := ed.SaveCountries(in.Countries); err != nil {
+			failSite(err)
+			return
+		}
+		ok(map[string]bool{"ok": true}, "save delivery countries ("+who+")")
+	case sub == "delivery" && n == 2 && parts[1] == "methods" && m == http.MethodPost:
+		var in struct {
+			OldID  string                `json:"old_id"`
+			Method editor.DeliveryMethod `json:"method"`
+		}
+		if !readJSON(w, r, &in) {
+			return
+		}
+		id, err := ed.SaveMethod(in.OldID, in.Method)
+		if err != nil {
+			failSite(err)
+			return
+		}
+		ok(map[string]string{"id": id}, "save delivery method "+id+" ("+who+")")
+	case sub == "delivery" && n == 3 && parts[1] == "methods" && m == http.MethodDelete:
+		if err := ed.DeleteMethod(parts[2]); err != nil {
+			failSite(err)
+			return
+		}
+		ok(map[string]bool{"ok": true}, "delete delivery method "+parts[2]+" ("+who+")")
 	case sub == "delivery" && n == 2 && m == http.MethodDelete:
 		if err := ed.DeleteProfile(parts[1]); err != nil {
 			failSite(err)
