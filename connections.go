@@ -689,6 +689,8 @@ func (s *Shop) manageConnections(w http.ResponseWriter, r *http.Request, parts [
 		var t supplier.Tester
 		if x := c.Tracker(); x != nil {
 			t = x
+		} else if x := c.Rates(); x != nil {
+			t = x
 		} else if x, ok := sp.(supplier.Tester); ok {
 			t = x
 		}

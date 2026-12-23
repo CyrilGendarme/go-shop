@@ -257,7 +257,7 @@ func (s *Shop) manageSite(w http.ResponseWriter, r *http.Request, parts []string
 		}
 		ok(map[string]int{"changed": changed}, change)
 	case sub == "delivery" && n == 1 && m == http.MethodGet:
-		d, err := ed.Delivery()
+		d, err := s.deliveryView()
 		if err != nil {
 			failSite(err)
 			return
@@ -267,16 +267,19 @@ func (s *Shop) manageSite(w http.ResponseWriter, r *http.Request, parts []string
 		var in struct {
 			OldID   string                 `json:"old_id"`
 			Profile editor.DeliveryProfile `json:"profile"`
+			Sync    *deliverySync          `json:"sync"`
 		}
 		if !readJSON(w, r, &in) {
 			return
 		}
-		id, err := ed.SaveProfile(in.OldID, in.Profile)
+		id, err := s.saveDeliveryProfile(in.OldID, in.Profile, in.Sync)
 		if err != nil {
 			failSite(err)
 			return
 		}
 		ok(map[string]string{"id": id}, "save delivery profile "+id+" ("+who+")")
+	case sub == "delivery" && n == 2 && parts[1] == "rates" && m == http.MethodPost:
+		s.handleDeliveryRates(w, r)
 	case sub == "delivery" && n == 2 && parts[1] == "countries" && m == http.MethodPut:
 		var in struct {
 			Countries []string `json:"countries"`
@@ -313,6 +316,9 @@ func (s *Shop) manageSite(w http.ResponseWriter, r *http.Request, parts []string
 		if err := ed.DeleteProfile(parts[1]); err != nil {
 			failSite(err)
 			return
+		}
+		if err := s.setDeliverySync(parts[1], nil); err != nil {
+			s.log.Printf("shop: %v", err)
 		}
 		ok(map[string]bool{"ok": true}, "delete delivery profile "+parts[1]+" ("+who+")")
 	case sub == "delivery" && n == 3 && parts[2] == "products" && m == http.MethodPut:

@@ -4,7 +4,7 @@
 'use strict';
 
 const connURL = (id, rest = '') => '/suppliers/connections/' + encodeURIComponent(id) + rest;
-const GROUPS = [['supplier', 'Dropshipping'], ['pod', 'Print on demand'], ['custom', 'Custom API'], ['tracking', 'Parcel tracking']];
+const GROUPS = [['supplier', 'Dropshipping'], ['pod', 'Print on demand'], ['custom', 'Custom API'], ['shipping', 'Shipping prices'], ['tracking', 'Parcel tracking']];
 const kindOf = (d, id) => (d.connections.find((c) => c.id === id) || { kind: id }).kind;
 
 routes.suppliers = async () => {
@@ -18,7 +18,7 @@ routes.suppliers = async () => {
     return `<div class="card" data-id="${esc(id)}" data-kind="${esc(k.id)}"><div class="row between"><h2>${esc(c ? c.name : k.name)}</h2>${state}</div>
       <p class="muted">${esc(k.about)}</p>
       ${k.id === 'aliexpress' && can ? `<p>${aeOn ? `Account <b>${esc(tok.account || 'connected')}</b>${tok.expires_at ? ', valid until ' + esc(day(tok.expires_at)) : ''}` : '<span class="error">Buyer account not connected yet.</span>'}</p>` : ''}
-      ${can && k.group !== 'tracking' ? `<p><small>${linked(id)} linked products</small></p>` : ''}
+      ${can && !['tracking', 'shipping'].includes(k.group) ? `<p><small>${linked(id)} linked products</small></p>` : ''}
       <div class="row"><button class="btn small ${can ? '' : 'primary'}" data-do="edit">${c ? 'Settings' : 'Set up'}</button>
       ${k.id === 'aliexpress' && can ? `<button class="btn small ${aeOn ? '' : 'primary'}" data-do="account">${aeOn ? 'Reconnect account' : 'Connect account'}</button>${aeOn ? '<button class="btn small" data-do="disconnect">Disconnect account</button>' : ''}` : ''}
       ${can ? '<button class="btn small" data-do="test">Test</button>' : ''}

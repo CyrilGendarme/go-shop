@@ -69,7 +69,7 @@ routes.delivery = async (id, sub) => {
   <div class="row between mt"><h2>Price lists per country</h2><a class="btn" href="#delivery/new">New price list</a></div>
   <p class="muted">Make one list per kind of parcel (T-shirt, large print…), with a price per country, then link your products to it. When a cart mixes several lists, the customer pays the highest price once.</p>
   <div class="table-wrap"><table><thead><tr><th>Name</th><th>Prices</th><th class="n">Products</th><th></th></tr></thead><tbody>
-  ${d.profiles.map((p, i) => `<tr><td><b>${esc(tr(p.title) || p.id)}</b><br><small><code>${esc(p.id)}</code></small></td><td>${esc(profileSummary(d, p.id))}${p.free_from != null ? `<br><small>${p.free_from ? `free from ${esc(amountText(p.free_from))}` : 'never free'}</small>` : ''}${p.per_item ? `<br><small>+ ${esc(amountText(p.per_item))} per extra item</small>` : ''}</td><td class="n">${p.products.length}</td>
+  ${d.profiles.map((p, i) => `<tr><td><b>${esc(tr(p.title) || p.id)}</b><br><small><code>${esc(p.id)}</code></small></td><td>${esc(profileSummary(d, p.id))}${p.free_from != null ? `<br><small>${p.free_from ? `free from ${esc(amountText(p.free_from))}` : 'never free'}</small>` : ''}${p.per_item ? `<br><small>+ ${esc(amountText(p.per_item))} per extra item</small>` : ''}${d.syncs[p.id]?.error ? '<br><small class="error">the daily update failed, see Edit</small>' : d.syncs[p.id]?.auto ? '<br><small>updated every day</small>' : ''}</td><td class="n">${p.products.length}</td>
     <td class="n"><button class="btn small" data-members="${i}">Products</button> <a class="btn small" href="#delivery/${encodeURIComponent(p.id)}">Edit</a> <button class="btn small danger" data-del="${i}">Delete</button></td></tr>`).join('')}
   <tr><td><b>Standard</b><br><small>products without a list</small></td><td>${esc(standardText(d))}</td><td class="n">${Math.max(0, products.length - linked)}</td><td></td></tr>
   </tbody></table></div>`;
@@ -138,6 +138,66 @@ function editMethod(d, m) {
   }));
 }
 
+/* ---------------- prices from a shipping platform ---------------- */
+function platformCard(d, p) {
+  const y = d.syncs[p.id];
+  if (!d.platform) return `<div class="card"><h2>Prices from a carrier</h2><p class="muted">Connect Sendcloud on the <a href="#suppliers">Suppliers</a> page to fill this list with the prices of bpost, DHL and others.</p></div>`;
+  const v = y || { grams: 0, vat: 21, extra_cents: 0, round_cents: 10, carrier: '', auto: false };
+  const round = [[0, 'to the cent'], [10, 'up to €0.10'], [50, 'up to €0.50'], [100, 'up to €1.00']];
+  return `<div class="card" id="platform"><h2>Prices from ${esc(d.platform)}</h2>
+    ${y?.error ? `<p class="notice bad">The last update failed: ${esc(y.error)}</p>` : ''}
+    <div class="form cols"><label>Parcel weight (kg) <input name="s_kg" inputmode="decimal" value="${v.grams ? v.grams / 1000 : ''}" placeholder="0.5"> <small>with the packaging</small></label>
+    <label>Carrier <select name="s_carrier"><option value="">The cheapest</option>${v.carrier ? `<option value="${esc(v.carrier)}" selected>${esc(v.carrier)}</option>` : ''}</select> <small>get the prices once to see your carriers</small></label>
+    <label>Add VAT (%) <input name="s_vat" inputmode="decimal" value="${v.vat}"> <small>0 if ${esc(d.platform)} already includes it</small></label>
+    <label>Add per parcel <input name="s_extra" inputmode="decimal" value="${v.extra_cents ? v.extra_cents / 100 : ''}" placeholder="0"> <small>packaging, your time</small></label>
+    <label>Round <select name="s_round">${round.map(([c, t]) => `<option value="${c}" ${c === v.round_cents ? 'selected' : ''}>${t.replace('€', esc((ME.currency || 'EUR') + ' '))}</option>`).join('')}</select></label></div>
+    <div class="row mt"><button class="btn" type="button" id="get-rates">Get the prices</button>
+    <label class="check"><input type="checkbox" name="s_auto" ${v.auto ? 'checked' : ''}> Update these prices every day</label></div>
+    <p class="muted" id="rates-note">${y && y.auto ? `Last check: ${esc(day(y.checked))}. ` : ''}The prices are filled in below for you to check, and published only when you save. Countries set to 0 stay free.</p>
+    <p class="muted">The daily update changes only the countries that have a price in the list. It stops and emails you if a price moves by more than half.</p></div>`;
+}
+
+// syncSettings reads the platform card; null when no weight is given.
+function syncSettings(form) {
+  const f = new FormData(form);
+  const num = (k) => priceField(f)(k, { s_vat: 'VAT', s_extra: 'Add per parcel' }[k]) || 0;
+  const kg = String(f.get('s_kg') || '').trim().replace(',', '.');
+  if (kg === '') {
+    if (f.get('s_auto')) throw new Error('Give the parcel weight for the daily update');
+    return null;
+  }
+  if (!/^\d+(\.\d{1,3})?$/.test(kg) || parseFloat(kg) <= 0) throw new Error(`Parcel weight: "${kg}" is not a weight in kg`);
+  return { grams: Math.round(parseFloat(kg) * 1000), carrier: f.get('s_carrier') || '', vat: num('s_vat'), extra_cents: Math.round(num('s_extra') * 100), round_cents: Number(f.get('s_round')), auto: !!f.get('s_auto') };
+}
+
+function bindPlatform(form, list, after) {
+  const button = $('#get-rates');
+  button.addEventListener('click', run(async () => {
+    const sync = syncSettings(form);
+    if (!sync) throw new Error('Give the parcel weight first');
+    const note = $('#rates-note');
+    button.disabled = true; note.textContent = 'Asking for the prices…';
+    let r;
+    try { r = await api('/site/delivery/rates', { body: sync }); } catch (e) { note.textContent = e.message; throw e; } finally { button.disabled = false; }
+    const sel = form.elements.s_carrier;
+    sel.replaceChildren(new Option('The cheapest', ''), ...r.carriers.map(([code, name]) => new Option(name, code)));
+    if (sync.carrier && !r.carriers.some(([c]) => c === sync.carrier)) sel.append(new Option(sync.carrier, sync.carrier));
+    sel.value = sync.carrier;
+    let filled = 0; const free = [];
+    for (const [cc, name] of list) {
+      const input = form.elements['price_' + cc];
+      if (!(cc in r.prices)) continue;
+      if (input.value.trim() !== '' && Number(input.value.replace(',', '.')) === 0) { free.push(name); continue; }
+      input.value = r.prices[cc].toFixed(2); filled++;
+      const q = r.rates[cc];
+      input.title = `${q.carrier_name}, ${q.option}: ${money(q.cents, q.currency)}${q.hours ? `, about ${Math.ceil(q.hours / 24)} days` : ''}`;
+    }
+    form.dispatchEvent(new Event('input')); after();
+    const names = r.missing.map(countryName);
+    note.textContent = `${filled} prices filled in, not saved yet.${free.length ? ` Kept free: ${free.join(', ')}.` : ''}${names.length ? ` No offer for ${names.join(', ')}: their price did not change.` : ''} Hold the mouse over a price to see the carrier.`;
+  }));
+}
+
 function editProfile(d, p) {
   const isNew = !p;
   p = p || { id: '', title: {}, prices: {}, products: [] };
@@ -152,6 +212,7 @@ function editProfile(d, p) {
     <label>Per extra item <input name="per_item" inputmode="decimal" value="${val(p.per_item)}" placeholder="as the standard delivery"> <small>added for each further item</small></label></div>
     <p class="muted">The name is shown on the shipping page.</p>
     ${others.length ? `<details><summary>Name in the other languages</summary><div class="form cols mt">${others.map((l) => `<label>${esc(l.toUpperCase())} <input name="title_${esc(l)}" value="${esc(p.title[l] || '')}"></label>`).join('')}</div></details>` : ''}</div>
+  ${platformCard(d, p)}
   <div class="card"><h2>Price per country (${esc(ME.currency || 'EUR')})</h2>
     <div class="form cols"><label><b>All other countries</b> <input name="price_*" inputmode="decimal" value="${val(p.prices['*'])}" placeholder="not delivered"></label></div>
     <p class="muted">Used for each country left empty below. Leave it empty too if this product must not be sent to the countries without a price. 0 = free delivery.</p>
@@ -159,6 +220,7 @@ function editProfile(d, p) {
   </form>`;
   const form = $('#df');
   const saved = guardForm(form);
+  if (d.platform) bindPlatform(form, list, () => hint());
   const hint = () => { const v = form.elements['price_*'].value.trim(); $$('[data-price]', form).forEach((i) => { i.placeholder = v || 'not delivered'; }); };
   form.elements['price_*'].addEventListener('input', hint); hint();
   form.addEventListener('submit', run(async (e) => {
@@ -169,8 +231,9 @@ function editProfile(d, p) {
     if (!title[defLang()]) throw new Error('Give it a name');
     const prices = {};
     for (const [cc, name] of [['*', 'All other countries'], ...list]) { const v = num('price_' + cc, name); if (v !== undefined) prices[cc] = v; }
+    const sync = d.platform ? syncSettings(form) : d.syncs[p.id] || null;
     const profile = { id: p.id, title, prices, free_from: num('free_from', 'Free from'), per_item: num('per_item', 'Per extra item') };
-    await api('/site/delivery', { body: { old_id: p.id, profile } });
+    await api('/site/delivery', { body: { old_id: p.id, profile, sync } });
     saved(); changed(); toast('Saved. Publishing…'); go('delivery');
   }));
 }

@@ -113,6 +113,7 @@ func (s *Shop) setupServices() error {
 		}
 	}
 	s.setupEditor()
+	s.setupDeliverySync()
 	for _, sp := range list {
 		s.suppliers[sp.Name()] = sp
 		if ae, ok := sp.(*supplier.AliExpress); ok && s.AliExpress == nil {
@@ -160,6 +161,11 @@ func (s *Shop) startBackground() {
 				s.log.Printf("shop: parcel tracking: %v", err)
 			} else if n > 0 {
 				s.log.Printf("shop: parcel tracking updated %d parcels", n)
+			}
+			if n, err := s.SyncDelivery(context.Background()); err != nil {
+				s.log.Printf("shop: delivery prices: %v", err)
+			} else if n > 0 {
+				s.log.Printf("shop: delivery prices of %d lists updated", n)
 			}
 			time.Sleep(s.cfg.SupplierSync)
 		}

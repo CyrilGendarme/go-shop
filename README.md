@@ -290,10 +290,12 @@ The delivery page has a coupon field (`checkout.coupons: false` hides it). The d
 | Printify | Orders, tracking, product list | Personal access token; shop id (**Test** lists them) |
 | Gelato | Orders, tracking | API key; per variant a product uid and the address of the print file |
 | Custom API | Any JSON API: order address, sign-in, body template, status, webhook | See below |
+| Sendcloud | Carrier prices per country for the delivery price lists | Public and secret key of a *Sendcloud API* integration |
 | 17TRACK, AfterShip | Status, expected day and scans of every parcel | API key |
 
 * **Link products** matches the shop's variants with the supplier's. A print-on-demand link is one exact size and colour, so each variant needs its own.
 * Printful, Printify and Gelato orders are drafts until *automatically* is ticked: a sent order is charged to your account.
+* **Sendcloud** only proposes prices: in a price list of the **Delivery** page, *Get the prices* fills them in for a parcel weight (cheapest home delivery, or one carrier), with VAT, an extra amount and rounding. They are written in `shop.yaml` on saving, so the checkout never waits for Sendcloud. With *Update these prices every day* the server refreshes the countries that already have a price. It leaves the list alone and emails you when a price moves by more than half. The settings are in `SHOP_DATA_DIR/delivery-sync.json`.
 * An order is placed once: the reference sent to the supplier is looked up before ordering again.
 * **Webhook** gives the address (with a key) to enter at the service. Without it, orders and parcels are checked every `SHOP_SUPPLIER_SYNC`.
 * When every parcel of an order is delivered the order becomes *delivered*. `tracking.updated` is sent to your webhooks.

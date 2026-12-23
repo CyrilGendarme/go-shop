@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/CyrilGendarme/go-shop/internal/jsonfile"
+	"github.com/CyrilGendarme/go-shop/shipping"
 	"github.com/CyrilGendarme/go-shop/supplier"
 	"github.com/CyrilGendarme/go-shop/tracking"
 )
@@ -32,7 +33,7 @@ type Field struct {
 type Kind struct {
 	ID       string  `json:"id"`
 	Name     string  `json:"name"`
-	Group    string  `json:"group"` // supplier, pod, custom, tracking
+	Group    string  `json:"group"` // supplier, pod, custom, shipping, tracking
 	About    string  `json:"about"`
 	URL      string  `json:"url,omitempty"` // where to get the key
 	Many     bool    `json:"many,omitempty"`
@@ -107,6 +108,14 @@ var Kinds = []Kind{
 			{Key: "product_price", Label: "Price", Type: "text", Default: "price", Group: "Products"},
 			{Key: "product_image", Label: "Image", Type: "text", Default: "image", Group: "Products"},
 			{Key: "product_stock", Label: "Stock", Type: "text", Default: "stock", Group: "Products"},
+		}},
+	{ID: "sendcloud", Name: "Sendcloud", Group: "shipping", URL: "https://app.sendcloud.com",
+		About: "Carrier prices (bpost, DHL, DPD…) for your delivery price lists. In Sendcloud, open Settings, Integrations, connect Sendcloud API, then copy its two keys here. Nothing is ordered or charged by reading prices.",
+		Fields: []Field{
+			{Key: "public_key", Label: "Public key", Type: "text", Required: true},
+			{Key: "secret_key", Label: "Secret key", Type: "secret", Required: true},
+			{Key: "country", Label: "Parcels leave from (country)", Type: "text", Default: "BE", Help: "Two letters."},
+			{Key: "postal_code", Label: "Parcels leave from (postal code)", Type: "text", Help: "Makes the prices more exact."},
 		}},
 	{ID: "17track", Name: "17TRACK", Group: "tracking", URL: "https://api.17track.net",
 		About:   "Follows parcels of 3000+ carriers, AliExpress ones included. Each parcel uses one unit of your 17TRACK quota.",
@@ -366,6 +375,14 @@ func (c Connection) Supplier() supplier.Supplier {
 		return c.Custom()
 	}
 	return nil
+}
+
+// Rates builds the shipping platform of a connection, or nil.
+func (c Connection) Rates() *shipping.Sendcloud {
+	if c.Kind != "sendcloud" {
+		return nil
+	}
+	return &shipping.Sendcloud{Public: c.Get("public_key"), Secret: c.Get("secret_key"), FromCountry: strings.ToUpper(c.Get("country")), FromPostal: c.Get("postal_code")}
 }
 
 // Tracker builds the tracking service of a connection, or nil.

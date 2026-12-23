@@ -146,7 +146,9 @@ type Shop struct {
 	// Editor edits the site's products and collections (nil when off).
 	Editor  *editor.Site
 	builder publisher
-	repo    *editor.Repo // set when changes are published through git
+
+	deliverySyncs deliverySyncs
+	repo          *editor.Repo // set when changes are published through git
 
 	cfg       Config
 	log       *log.Logger
