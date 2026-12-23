@@ -170,7 +170,6 @@ $$('[data-shop-add]').forEach((form) => {
     const v = selects.every((s) => s.value) ? variant() : null;
     const price = v && v.price != null ? v.price : Number(d.price);
     if (priceEl) priceEl.textContent = money(price);
-    emit('shop:price', { sku: d.sku, price });
     const off = soldOut || !!(v && v.disabled);
     if (button) { button.disabled = off; button.textContent = off ? (T.soldOut || '') : (T.add || button.textContent); }
     $('[data-unavailable]', form).hidden = !(v && v.disabled);
@@ -210,34 +209,6 @@ $$('[data-shop-add]').forEach((form) => {
     cart.add({ sku: [d.sku, ...options].join('|'), name: d.name, options: options.join(' / '), price, image: (v && v.image) || d.image, url: d.url, quantity });
     $('[data-added]', form).hidden = false;
   });
-});
-
-/* ---------------- product page: delivery cost per country ---------------- */
-$$('[data-shop-delivery-cost]').forEach((box) => {
-  const sel = $('select', box);
-  const out = $('[data-cost]', box);
-  let price = Number(box.dataset.price) || 0;
-  const show = () => {
-    const o = sel.selectedOptions[0]; if (!o) return;
-    const [c, free, extra] = [Number(o.dataset.cents), Number(o.dataset.free || 0), Number(o.dataset.extra || 0)];
-    const cost = (free > 0 && price >= free ? 0 : c) + extra;
-    out.textContent = c < 0 ? (T.noMethod || '') : cost ? cents(cost, box.dataset.currency) : (T.free || '0');
-    box.classList.toggle('is-off', c < 0);
-  };
-  const has = (cc) => cc && [...sel.options].some((o) => o.value === cc);
-  // The country chosen before, else the region of the browser's language (fr-BE).
-  const st = checkoutState.get();
-  const region = (navigator.languages || [navigator.language]).map((l) => (String(l).match(/-([A-Za-z]{2})$/) || [])[1]?.toUpperCase());
-  const cc = [st.shipping?.country, st.country, ...region].find(has);
-  if (cc) sel.value = cc;
-  sel.addEventListener('change', () => {
-    const now = checkoutState.get();
-    checkoutState.set({ country: sel.value, ...(now.shipping ? { shipping: { ...now.shipping, country: sel.value } } : {}) });
-    show();
-  });
-  const own = box.closest('.shop-product, article, main') || document;
-  document.addEventListener('shop:price', (e) => { if ($('[data-shop-add]', own)?.dataset.sku === e.detail.sku) { price = Math.round(e.detail.price * 100); show(); } });
-  show();
 });
 
 /* ---------------- grids: filters and sort ---------------- */
@@ -361,7 +332,10 @@ if (delivery) {
   const err = $('[data-error]', delivery);
   if (!cart.count()) location.replace(delivery.dataset.cartUrl);
   const saved = checkoutState.get();
-  const addr = { country: saved.country, ...saved.shipping };
+  const addr = { ...saved.shipping };
+  // Another country was chosen on the payment page: the rest of the address no longer applies.
+  if (saved.country && addr.country !== saved.country) for (const k of ['line1', 'line2', 'postal_code', 'city']) delete addr[k];
+  addr.country = saved.country || addr.country;
   for (const [k, v] of Object.entries({ email: saved.email, phone: addr.phone, ...addr, notes: saved.notes, coupon: saved.coupon })) {
     if (v && form.elements[k] && form.elements[k].type !== 'radio') form.elements[k].value = v;
   }
@@ -444,13 +418,39 @@ if (payment) {
   const body = () => ({ lang: LANG, items: cart.lines(), country: st.country, method: st.method, email: st.email,
     shipping: st.shipping, notes: st.notes, website: st.website, coupon: st.coupon || '' });
   $('[data-recap-address]', payment).textContent = st.email ? st.email + ' — ' + addressText(st.shipping || {}) : '';
-  api(base, '/quote', body()).then((q) => {
-    renderSummary(payment, q);
-    const m = (q.methods || []).find((x) => x.id === q.method);
-    $('[data-recap-method]', payment).textContent = m ? m.title : '';
-    if (q.quoteError) { err.textContent = q.quoteError; err.hidden = false; }
-  }).catch((e) => { err.textContent = e.message; err.hidden = false; });
   const confirm = $('[data-confirm]', payment);
+  const country = $('[data-pay-country]', payment);
+  const cost = $('[data-pay-cost]', payment);
+  const moved = $('[data-address-moved]', payment);
+  if (country && st.country) country.value = st.country;
+  let asked = 0;
+  const refresh = async () => {
+    const n = ++asked;
+    const btn = $('button', confirm); btn.disabled = true; // until the price of this country is known
+    let q;
+    try {
+      q = await api(base, '/quote', body());
+      if (n !== asked) return;
+      const first = (q.methods || [])[0];
+      if (first && !q.methods.some((x) => x.id === st.method)) { // this method does not serve the country
+        st.method = first.id; checkoutState.set({ method: st.method });
+        return refresh();
+      }
+    } catch (e) { if (n === asked) { err.textContent = e.message; err.hidden = false; } return; }
+    const m = (q.methods || []).find((x) => x.id === q.method);
+    renderSummary(payment, q);
+    if (!m) { const el = $('[data-summary-shipping]', payment); if (el) el.textContent = '…'; }
+    $('[data-recap-method]', payment).textContent = m ? m.title : '';
+    if (cost) cost.textContent = m ? (q.shipping_cents ? cents(q.shipping_cents, q.currency) : (T.free || '0')) : '';
+    // The address was given for another country: it has to be corrected before the order.
+    const elsewhere = !!m && m.requires_address && (st.shipping?.country || st.country) !== st.country;
+    if (moved) moved.hidden = !elsewhere;
+    const msg = !m ? [T.noMethod, ...(q.undeliverable || [])].filter(Boolean).join(' ') || q.quoteError : q.quoteError || '';
+    err.textContent = msg; err.hidden = !msg;
+    btn.disabled = !m || elsewhere;
+  };
+  country?.addEventListener('change', () => { st.country = country.value; checkoutState.set({ country: st.country }); refresh(); });
+  refresh();
   confirm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!confirm.reportValidity()) return;
@@ -464,6 +464,7 @@ if (payment) {
       renderSummary(payment, o);
       $('[data-ref]', payment).textContent = o.reference;
       confirm.hidden = true;
+      if (country) country.disabled = true; // the order and its amount are fixed now
       const box = $('[data-pay]', payment); box.hidden = false;
       const pay = $('[data-payments]', box);
       const email = $('[data-pay-email]', pay);

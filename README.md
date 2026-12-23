@@ -117,7 +117,7 @@ shipping:
 * The price replaces the one of the cheapest home delivery method. A dearer method (express) keeps its difference. Pickup methods (`requiresAddress: false`) are not changed.
 * Without `"*"`, the product is not delivered to the countries that have no price: the checkout names it and offers no home delivery there.
 * A cart that mixes profiles is one parcel: the highest price is paid once, plus the `perItem` amounts of the other items.
-* The product page shows the cost for the chosen country (`shop/delivery-cost.html`, already in `shop/product.html`; a site with its own product layout includes it itself), the shipping page lists the prices (`shop/delivery-profiles.html`), and the JSON-LD Offer carries them (`shop/schema-merchant.html` with a `page`).
+* The customer chooses the country at the delivery step and can change it on the payment page, where the price follows. A country other than the address's one asks for a new address before the order. The shipping page lists the prices (`shop/delivery-profiles.html`), and the JSON-LD Offer carries them (`shop/schema-merchant.html` with a `page`).
 * Edited in the admin panel under **Delivery prices**, and per product in the product editor. The admin API is `/api/shop/admin/site/delivery`.
 
 ### Pages and partials

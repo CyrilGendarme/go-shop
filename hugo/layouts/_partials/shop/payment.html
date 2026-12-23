@@ -1,12 +1,20 @@
-{{- /* Payment step: recap, terms, then the go-payments buttons (Stripe, PayPal).
+{{- /* Payment step: recap with the delivery country and its price, terms, then the go-payments buttons (Stripe, PayPal).
        shop.js creates the order (/api/shop/checkout) and hands its reference to go-payments. */ -}}
 {{- $c := partialCached "shop/config.html" "c" -}}
+{{- $names := index (hugo.Data.goshop_countries | default dict) site.Language.Lang | default (index hugo.Data.goshop_countries "en") -}}
 <div class="shop-two" data-shop-payment data-api="{{ $c.endpoints.api }}" data-delivery-url="{{ partial "shop/url.html" "delivery" }}" data-cart-url="{{ partial "shop/url.html" "cart" }}">
   <div>
     <section class="shop-recap">
       <h2>{{ i18n "shopDeliverTo" }}</h2>
       <p data-recap-address></p>
-      <p><strong data-recap-method></strong></p>
+      <p class="shop-pay-country">
+        <label><span>{{ i18n "shopCountry" }}</span>
+          <select data-pay-country autocomplete="off">
+            {{- range $c.shipping.countries | default (slice "BE") }}<option value="{{ . }}">{{ index $names . | default . }}</option>{{ end -}}
+          </select></label>
+        <span><span data-recap-method></span> <output data-pay-cost></output></span>
+      </p>
+      <p class="shop-error" data-address-moved role="alert" hidden>{{ i18n "shopAddressMoved" }}</p>
       <p><a class="shop-link" href="{{ partial "shop/url.html" "delivery" }}">{{ i18n "shopEdit" }}</a></p>
     </section>
     <form class="shop-form" data-confirm>

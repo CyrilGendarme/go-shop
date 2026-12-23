@@ -125,6 +125,10 @@
 .shop-summary__totals dd { margin: 0; text-align: right; }
 .shop-summary__total { font-weight: bold; font-size: 1.1em; }
 .shop-recap { border: 1px solid var(--shop-line); padding: 16px 20px; margin-bottom: 24px; }
+.shop-pay-country { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.shop-pay-country label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.shop-pay-country select { font: inherit; padding: 6px 8px; max-width: 16em; border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: #fff; color: #222; }
+.shop-pay-country output { font-weight: 600; }
 .shop-recap h2 { margin: 0 0 8px; font-size: 1.1em; }
 .shop-order { max-width: 640px; margin: 0 auto; text-align: center; }
 .shop-order .shop-summary__lines, .shop-order .shop-summary__totals { text-align: left; }
@@ -187,12 +191,6 @@
 .shop-form .shop-invalid { border-color: var(--shop-error); }
 .shop-price__lowest { display: block; font-size: .78em; color: var(--shop-muted); }
 .shop-product__vat { margin-top: -.4em; font-size: .85em; }
-.shop-delivery-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 10px 0; font-size: .95em; }
-.shop-delivery-cost label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
-.shop-delivery-cost[data-price] label select { font: inherit; padding: 4px 8px; max-width: 14em; border: 1px solid var(--shop-line); border-radius: var(--shop-radius); background: transparent; color: inherit; }
-.shop-delivery-cost[data-price] label option { background: #fff; color: #222; }
-.shop-delivery-cost output { font-weight: 600; }
-.shop-delivery-cost.is-off output { font-weight: 400; color: var(--shop-error); }
 .shop-order-info { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: .9em; color: var(--shop-muted); margin: 12px 0; }
 .shop-order-info dt { font-weight: 600; }
 .shop-order-info dd { margin: 0; }
