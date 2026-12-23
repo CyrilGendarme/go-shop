@@ -213,7 +213,7 @@ func (s *Site) products() ([]*Product, error) {
 		}
 		groups[k] = append(groups[k], p)
 	}
-	var out []*Product
+	out := []*Product{}
 	for _, k := range keys {
 		out = append(out, s.build(k, groups[k]))
 	}

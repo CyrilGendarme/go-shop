@@ -198,7 +198,7 @@ type Entry struct {
 // List returns all tracked levels, sorted by SKU.
 func (s *Store) List() ([]Entry, error) {
 	d, err := s.f.Read()
-	var out []Entry
+	out := []Entry{}
 	for k, l := range d.Levels {
 		at := l.LowAt
 		if at == 0 {
@@ -213,7 +213,7 @@ func (s *Store) List() ([]Entry, error) {
 // History returns the latest movements (newest first), optionally for one SKU.
 func (s *Store) History(sku string, limit int) ([]Movement, error) {
 	d, err := s.f.Read()
-	var out []Movement
+	out := []Movement{}
 	for i := len(d.History) - 1; i >= 0 && (limit == 0 || len(out) < limit); i-- {
 		if sku == "" || d.History[i].SKU == sku {
 			out = append(out, d.History[i])

@@ -148,7 +148,7 @@ func newID() string {
 // environment endpoints are masked.
 func (d *Dispatcher) Endpoints() []Endpoint {
 	doc, _ := d.f.Read()
-	var out []Endpoint
+	out := []Endpoint{}
 	for _, e := range d.static {
 		if e.Secret != "" {
 			e.Secret = "••••"
@@ -212,7 +212,7 @@ func (d *Dispatcher) Delete(id string) error {
 // Log returns the latest deliveries, newest first.
 func (d *Dispatcher) Log(limit int) []Delivery {
 	doc, _ := d.f.Read()
-	var out []Delivery
+	out := []Delivery{}
 	for i := len(doc.Log) - 1; i >= 0 && (limit == 0 || len(out) < limit); i-- {
 		out = append(out, doc.Log[i])
 	}

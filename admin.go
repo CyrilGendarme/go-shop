@@ -564,7 +564,7 @@ func (s *Shop) productList(lang string) []productRow {
 			}
 		}
 	}
-	var out []productRow
+	out := []productRow{}
 	for key, p := range s.Catalog.Products(lang) {
 		combos := [][]string{{}}
 		for _, o := range p.Options {
