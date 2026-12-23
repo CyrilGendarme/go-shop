@@ -668,19 +668,24 @@ if (account) {
   } else load().catch((e) => { signedOut(); fail(cf, e); });
 }
 
-/* ---------------- contact form ---------------- */
+/* ---------------- contact form ----------------
+   Capture + stopImmediatePropagation: a theme script (Divi) bound to the same form would
+   post the message a second time. The button is off while sending (double click). */
 $$('[data-shop-contact]').forEach((form) => form.addEventListener('submit', async (e) => {
-  e.preventDefault();
+  e.preventDefault(); e.stopImmediatePropagation();
+  const btn = $('[type=submit]', form);
+  if (btn && btn.disabled) return;
   const ok = $('[data-ok]', form); const err = $('[data-err]', form);
   ok.hidden = err.hidden = true;
   const body = Object.fromEntries(new FormData(form));
   body.lang = LANG;
+  if (btn) btn.disabled = true;
   try {
     const r = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(String(r.status));
     form.reset(); ok.hidden = false;
-  } catch { err.hidden = false; }
-}));
+  } catch { err.hidden = false; } finally { if (btn) btn.disabled = false; }
+}, true));
 
 /* ---------------- withdrawal form (EU right of withdrawal) ---------------- */
 $$('[data-shop-withdraw]').forEach((form) => {
